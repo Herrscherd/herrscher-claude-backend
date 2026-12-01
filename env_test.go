@@ -18,7 +18,7 @@ func TestNativeSpawnInheritsAndInjectionReplaces(t *testing.T) {
 
 	t.Run("native spawn inherits the daemon environment", func(t *testing.T) {
 		t.Setenv(probeVar, "inherited")
-		got, err := runCmd(context.Background(), "sh -c", nil, contracts.Prompt{Content: script})
+		got, err := runCmd(context.Background(), "sh", nil, contracts.Prompt{Content: script})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -29,7 +29,7 @@ func TestNativeSpawnInheritsAndInjectionReplaces(t *testing.T) {
 
 	t.Run("injection replaces the inherited value", func(t *testing.T) {
 		t.Setenv(probeVar, "inherited")
-		got, err := runCmd(context.Background(), "sh -c", map[string]string{probeVar: "injected"}, contracts.Prompt{Content: script})
+		got, err := runCmd(context.Background(), "sh", map[string]string{probeVar: "injected"}, contracts.Prompt{Content: script})
 		if err != nil {
 			t.Fatal(err)
 		}

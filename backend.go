@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"slices"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -117,10 +116,8 @@ func NewBackend(ctx context.Context, cfg Config) (contracts.Backend, error) {
 
 func runCmd(ctx context.Context, cmdStr string, env map[string]string, prompt contracts.Prompt) (string, error) {
 	fields := strings.Fields(cmdStr)
-	content := turnContent(prompt)
-	args := append(slices.Clone(fields[1:]), content)
-	cmd := newGroupCommand(ctx, fields[0], args...)
-	cmd.Stdin = strings.NewReader(content)
+	cmd := newGroupCommand(ctx, fields[0], fields[1:]...)
+	cmd.Stdin = strings.NewReader(turnContent(prompt))
 	cmd.Env = spawnEnv(os.Environ(), env)
 	var out bytes.Buffer
 	cmd.Stdout = &out

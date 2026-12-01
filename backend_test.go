@@ -2,6 +2,9 @@ package claude
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -9,7 +12,7 @@ import (
 
 func TestRunCmdPreservesChildEnvironment(t *testing.T) {
 	t.Setenv("CLAUDE_BACKEND_SENTINEL", "preserved")
-	got, err := runCmd(context.Background(), "sh -c", nil, contracts.Prompt{Content: `printf '%s' "$CLAUDE_BACKEND_SENTINEL"`})
+	got, err := runCmd(context.Background(), "sh", nil, contracts.Prompt{Content: `printf '%s' "$CLAUDE_BACKEND_SENTINEL"`})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,7 +22,7 @@ func TestRunCmdPreservesChildEnvironment(t *testing.T) {
 }
 
 func TestRunCmdIncludesAttachmentsInPrompt(t *testing.T) {
-	got, err := runCmd(context.Background(), "printf %s", nil, contracts.Prompt{
+	got, err := runCmd(context.Background(), "cat", nil, contracts.Prompt{
 		Content:     "look",
 		Attachments: []string{"/tmp/a.png"},
 	})
@@ -29,6 +32,32 @@ func TestRunCmdIncludesAttachmentsInPrompt(t *testing.T) {
 	want := "look\n\n[Attached image: /tmp/a.png]"
 	if got != want {
 		t.Fatalf("prompt = %q, want %q", got, want)
+	}
+}
+
+func TestOneShotDeliversTurnContentOnceOnStdin(t *testing.T) {
+	script := filepath.Join(t.TempDir(), "report-argv.sh")
+	body := "#!/bin/sh\nprintf 'argc=%s\\n' \"$#\"\ncat\n"
+	if err := os.WriteFile(script, []byte(body), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	got, err := runCmd(context.Background(), script, nil, contracts.Prompt{Content: "hello"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "argc=0\nhello"; got != want {
+		t.Fatalf("oneshot child saw %q, want %q: the turn must reach the child once, on stdin", got, want)
+	}
+}
+
+func TestOneShotDeliversPromptAboveArgumentLimit(t *testing.T) {
+	content := strings.Repeat("x", 200*1024)
+	got, err := runCmd(context.Background(), "cat", nil, contracts.Prompt{Content: content})
+	if err != nil {
+		t.Fatalf("oneshot turn of 200 KiB: %v", err)
+	}
+	if got != content {
+		t.Fatalf("oneshot child echoed %d bytes, want the %d-byte turn", len(got), len(content))
 	}
 }
 
