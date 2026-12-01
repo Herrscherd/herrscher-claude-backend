@@ -93,7 +93,8 @@ func (p *turnParser) toolFinish(block toolResultBlock) (contracts.BackendEvent, 
 		return contracts.BackendEvent{}, false
 	}
 	output := toolResultText(block.Content)
-	call := &contracts.ToolCall{ID: block.ToolUseID, Tool: tool, State: contracts.ToolCallSucceeded, OutputBytes: len(output)}
+	size := len(output)
+	call := &contracts.ToolCall{ID: block.ToolUseID, Tool: tool, State: contracts.ToolCallSucceeded, OutputBytes: &size}
 	if block.IsError.failed {
 		call.State = contracts.ToolCallFailed
 		call.Error = truncateRunes(strings.TrimSpace(output), maxToolErrorRunes)
