@@ -173,7 +173,9 @@ MiB buffer alive beside the new 16 MiB one, on top of the consumer's full line.
 
 `oneshot` runs `CLAUDE_CMD` fresh for every message, with the content piped on
 stdin and never appended as an argument, so it is sent once and neither the
-argument length limit nor `ps` sees it. It requires a non-empty command.
+argument length limit nor `ps` sees it. The command must read the turn from
+stdin: a command that reads only its arguments receives an empty turn, with no
+error. It requires a non-empty command.
 
 ## Text events
 
