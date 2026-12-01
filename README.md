@@ -39,8 +39,8 @@ The CLI treats the root as one more working directory: it may also read
 `<root>/.claude/agents`, `<root>/.claude/commands` and the settings files
 there. The host writes only skills under it, and the root lies inside the
 session's working directory, so it grants no file access the CLI did not
-already have. The oneshot strategy ignores the setting, since its prompt is the
-last argument and a variadic `--add-dir` before it would swallow it.
+already have. The oneshot strategy ignores the setting, since it runs `CLAUDE_CMD`
+exactly as configured and adds no flag to it.
 
 ## Two strategies
 
@@ -171,8 +171,11 @@ probe has the same one-second bound. The worst case is 40 MiB of line buffers
 per session: while a line grows to its bound, the reader keeps its previous 8
 MiB buffer alive beside the new 16 MiB one, on top of the consumer's full line.
 
-`oneshot` runs `CLAUDE_CMD` fresh for every message, with the content appended
-as the final argument and piped on stdin. It requires a non-empty command.
+`oneshot` runs `CLAUDE_CMD` fresh for every message, with the content piped on
+stdin and never appended as an argument, so it is sent once and neither the
+argument length limit nor `ps` sees it. The command must read the turn from
+stdin: a command that reads only its arguments receives an empty turn, with no
+error. It requires a non-empty command.
 
 ## Text events
 
@@ -572,9 +575,8 @@ Every process this backend starts goes through `newGroupCommand` in
 `process_group.go`. Its contract is that it runs only commands the operator
 configured: the program name and the configured arguments of `CLAUDE_CMD`, of
 the stream command and of the health probe. Turn content is never the program
-name. A oneshot turn passes its content as the last argument element and on
-stdin, so the contract covers the program name and the configured arguments, not
-the values of the arguments that carry the turn.
+name. A oneshot turn passes its content on stdin only, so the contract covers the
+program name and the configured arguments, and no turn content reaches argv.
 
 Because of this contract, gosec rule G204 (command started with variable
 arguments) is excluded for `process_group.go` only. Its callers, `runCmd`, the

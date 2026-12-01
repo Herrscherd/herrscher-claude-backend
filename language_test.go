@@ -129,7 +129,7 @@ func TestTurnFailureWithoutLanguageIsEnglish(t *testing.T) {
 }
 
 func TestRunCmdCarriesTheLanguageDirective(t *testing.T) {
-	got, err := runCmd(context.Background(), "printf %s", nil, contracts.Prompt{Content: "look", Language: i18n.French})
+	got, err := runCmd(context.Background(), "cat", nil, contracts.Prompt{Content: "look", Language: i18n.French})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestLanguageDirectiveSkipsSlashCommands(t *testing.T) {
 }
 
 func TestRunCmdLeavesSlashCommandsIntactInFrench(t *testing.T) {
-	got, err := runCmd(context.Background(), "printf %s", nil, contracts.Prompt{Content: "/ma-skill arg", Language: i18n.French})
+	got, err := runCmd(context.Background(), "cat", nil, contracts.Prompt{Content: "/ma-skill arg", Language: i18n.French})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestNormalTurnWithContextKeepsMemoryAndDirective(t *testing.T) {
 }
 
 func TestRunCmdSlashCommandWithContextIsIntact(t *testing.T) {
-	got, err := runCmd(context.Background(), "printf %s", nil, contracts.Prompt{Content: "/compact", Context: "project=herrscher", Language: i18n.French})
+	got, err := runCmd(context.Background(), "cat", nil, contracts.Prompt{Content: "/compact", Context: "project=herrscher", Language: i18n.French})
 	if err != nil {
 		t.Fatal(err)
 	}
