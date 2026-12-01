@@ -150,6 +150,30 @@ func TestUnexpectedShapeToolResultContentIsNotMeasured(t *testing.T) {
 	}
 }
 
+func TestUnreadableToolResultElementIsNotMeasured(t *testing.T) {
+	elements := map[string]string{
+		"number element":    `[5]`,
+		"null element":      `[null]`,
+		"text not a string": `[{"type":"text","text":5}]`,
+	}
+	for name, content := range elements {
+		t.Run(name, func(t *testing.T) {
+			result := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01","content":` + content + `}]},"session_id":"s"}`
+			got := collectLines(t, bashStartLine, result)
+			if len(got) != 2 {
+				t.Fatalf("want two events, got %+v", got)
+			}
+			want := contracts.BackendEvent{
+				Kind:     contracts.BackendKindToolDone,
+				ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded},
+			}
+			if !sameEvent(t, got[1], want) {
+				t.Fatalf("done = %+v, want %+v", got[1], want)
+			}
+		})
+	}
+}
+
 func TestFailedToolResultCarriesItsReason(t *testing.T) {
 	failure := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01","content":"exit status 1: missing go.sum entry","is_error":true}]},"session_id":"s"}`
 	got := collectLines(t, bashStartLine, failure)

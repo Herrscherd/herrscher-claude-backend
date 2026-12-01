@@ -92,11 +92,11 @@ func (p *turnParser) toolFinish(block toolResultBlock) (contracts.BackendEvent, 
 		}
 		return contracts.BackendEvent{}, false
 	}
-	output := toolResultText(block.Content)
-	call := &contracts.ToolCall{ID: block.ToolUseID, Tool: tool, State: contracts.ToolCallSucceeded, OutputBytes: toolResultSize(block.Content)}
+	texts, readable := toolResultTexts(block.Content)
+	call := &contracts.ToolCall{ID: block.ToolUseID, Tool: tool, State: contracts.ToolCallSucceeded, OutputBytes: toolResultSize(texts, readable)}
 	if block.IsError.failed {
 		call.State = contracts.ToolCallFailed
-		call.Error = truncateRunes(strings.TrimSpace(output), maxToolErrorRunes)
+		call.Error = truncateRunes(strings.TrimSpace(strings.Join(texts, "\n")), maxToolErrorRunes)
 	}
 	return contracts.BackendEvent{Kind: contracts.BackendKindToolDone, ToolCall: call}, true
 }
@@ -107,11 +107,7 @@ func (p *turnParser) warnUnclaimedTask() {
 	}
 }
 
-func toolResultSize(content json.RawMessage) *int {
-	if len(content) == 0 || string(content) == "null" {
-		return nil
-	}
-	texts, readable := toolResultTexts(content)
+func toolResultSize(texts []string, readable bool) *int {
 	if !readable {
 		return nil
 	}
@@ -122,12 +118,10 @@ func toolResultSize(content json.RawMessage) *int {
 	return &size
 }
 
-func toolResultText(content json.RawMessage) string {
-	texts, _ := toolResultTexts(content)
-	return strings.Join(texts, "\n")
-}
-
 func toolResultTexts(content json.RawMessage) ([]string, bool) {
+	if string(content) == "null" {
+		return nil, false
+	}
 	var text string
 	if json.Unmarshal(content, &text) == nil {
 		return []string{text}, true
@@ -137,10 +131,22 @@ func toolResultTexts(content json.RawMessage) ([]string, bool) {
 		return nil, false
 	}
 	var texts []string
-	for _, part := range decodeElements[contentBlock](parts) {
-		if part.Type == blockText && part.Text != "" {
-			texts = append(texts, part.Text)
+	for _, raw := range parts {
+		block, ok := decodeContentBlock(raw)
+		if !ok {
+			return nil, false
+		}
+		if block.Type == blockText && block.Text != "" {
+			texts = append(texts, block.Text)
 		}
 	}
 	return texts, true
+}
+
+func decodeContentBlock(raw json.RawMessage) (contentBlock, bool) {
+	var block *contentBlock
+	if json.Unmarshal(raw, &block) != nil || block == nil {
+		return contentBlock{}, false
+	}
+	return *block, true
 }
