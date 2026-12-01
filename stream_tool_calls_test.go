@@ -155,6 +155,7 @@ func TestUnreadableToolResultElementIsNotMeasured(t *testing.T) {
 		"number element":    `[5]`,
 		"null element":      `[null]`,
 		"text not a string": `[{"type":"text","text":5}]`,
+		"text null":         `[{"type":"text","text":null}]`,
 	}
 	for name, content := range elements {
 		t.Run(name, func(t *testing.T) {
@@ -219,6 +220,20 @@ func TestFailedToolResultReadsItsTextPastAStrayElement(t *testing.T) {
 	}
 	if got[1].ToolCall.State != contracts.ToolCallFailed || got[1].ToolCall.Error != "permission denied" {
 		t.Fatalf("failure = %+v, want the text block as its reason", got[1].ToolCall)
+	}
+}
+
+func TestFailedToolResultWithUnreadableElementKeepsSizeNilAndReason(t *testing.T) {
+	failure := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01","content":["stray",{"type":"text","text":"permission denied"}],"is_error":true}]},"session_id":"s"}`
+	got := collectLines(t, bashStartLine, failure)
+	if len(got) != 2 || got[1].ToolCall == nil {
+		t.Fatalf("want a failure, got %+v", got)
+	}
+	if got[1].ToolCall.OutputBytes != nil {
+		t.Fatalf("OutputBytes = %d, want nil", *got[1].ToolCall.OutputBytes)
+	}
+	if got[1].ToolCall.Error != "permission denied" {
+		t.Fatalf("Error = %q, want the readable text block", got[1].ToolCall.Error)
 	}
 }
 

@@ -92,7 +92,7 @@ func (p *turnParser) toolFinish(block toolResultBlock) (contracts.BackendEvent, 
 		}
 		return contracts.BackendEvent{}, false
 	}
-	texts, readable := toolResultTexts(block.Content)
+	texts, readable := readToolResult(block.Content)
 	call := &contracts.ToolCall{ID: block.ToolUseID, Tool: tool, State: contracts.ToolCallSucceeded, OutputBytes: toolResultSize(texts, readable)}
 	if block.IsError.failed {
 		call.State = contracts.ToolCallFailed
@@ -118,7 +118,12 @@ func toolResultSize(texts []string, readable bool) *int {
 	return &size
 }
 
-func toolResultTexts(content json.RawMessage) ([]string, bool) {
+type toolResultPart struct {
+	Type string  `json:"type"`
+	Text *string `json:"text"`
+}
+
+func readToolResult(content json.RawMessage) ([]string, bool) {
 	if string(content) == "null" {
 		return nil, false
 	}
@@ -131,22 +136,27 @@ func toolResultTexts(content json.RawMessage) ([]string, bool) {
 		return nil, false
 	}
 	var texts []string
+	readable := true
 	for _, raw := range parts {
-		block, ok := decodeContentBlock(raw)
+		part, ok := decodeToolResultPart(raw)
 		if !ok {
-			return nil, false
+			readable = false
+			continue
 		}
-		if block.Type == blockText && block.Text != "" {
-			texts = append(texts, block.Text)
+		if part.Type == blockText && *part.Text != "" {
+			texts = append(texts, *part.Text)
 		}
 	}
-	return texts, true
+	return texts, readable
 }
 
-func decodeContentBlock(raw json.RawMessage) (contentBlock, bool) {
-	var block *contentBlock
-	if json.Unmarshal(raw, &block) != nil || block == nil {
-		return contentBlock{}, false
+func decodeToolResultPart(raw json.RawMessage) (toolResultPart, bool) {
+	var part *toolResultPart
+	if json.Unmarshal(raw, &part) != nil || part == nil {
+		return toolResultPart{}, false
 	}
-	return *block, true
+	if part.Type == blockText && part.Text == nil {
+		return toolResultPart{}, false
+	}
+	return *part, true
 }
