@@ -92,10 +92,11 @@ func (p *turnParser) toolFinish(block toolResultBlock) (contracts.BackendEvent, 
 		}
 		return contracts.BackendEvent{}, false
 	}
-	call := &contracts.ToolCall{ID: block.ToolUseID, Tool: tool, State: contracts.ToolCallSucceeded}
+	texts, readable := readToolResult(block.Content)
+	call := &contracts.ToolCall{ID: block.ToolUseID, Tool: tool, State: contracts.ToolCallSucceeded, OutputBytes: toolResultSize(texts, readable)}
 	if block.IsError.failed {
 		call.State = contracts.ToolCallFailed
-		call.Error = truncateRunes(strings.TrimSpace(toolResultText(block.Content)), maxToolErrorRunes)
+		call.Error = truncateRunes(strings.TrimSpace(strings.Join(texts, "\n")), maxToolErrorRunes)
 	}
 	return contracts.BackendEvent{Kind: contracts.BackendKindToolDone, ToolCall: call}, true
 }
@@ -106,20 +107,56 @@ func (p *turnParser) warnUnclaimedTask() {
 	}
 }
 
-func toolResultText(content json.RawMessage) string {
+func toolResultSize(texts []string, readable bool) *int {
+	if !readable {
+		return nil
+	}
+	size := 0
+	for _, text := range texts {
+		size += len(text)
+	}
+	return &size
+}
+
+type toolResultPart struct {
+	Type string  `json:"type"`
+	Text *string `json:"text"`
+}
+
+func readToolResult(content json.RawMessage) ([]string, bool) {
+	if string(content) == "null" {
+		return nil, false
+	}
 	var text string
 	if json.Unmarshal(content, &text) == nil {
-		return text
+		return []string{text}, true
 	}
 	var parts []json.RawMessage
 	if json.Unmarshal(content, &parts) != nil {
-		return ""
+		return nil, false
 	}
 	var texts []string
-	for _, part := range decodeElements[contentBlock](parts) {
-		if part.Type == blockText && part.Text != "" {
-			texts = append(texts, part.Text)
+	readable := true
+	for _, raw := range parts {
+		part, ok := decodeToolResultPart(raw)
+		if !ok {
+			readable = false
+			continue
+		}
+		if part.Type == blockText && *part.Text != "" {
+			texts = append(texts, *part.Text)
 		}
 	}
-	return strings.Join(texts, "\n")
+	return texts, readable
+}
+
+func decodeToolResultPart(raw json.RawMessage) (toolResultPart, bool) {
+	var part *toolResultPart
+	if json.Unmarshal(raw, &part) != nil || part == nil {
+		return toolResultPart{}, false
+	}
+	if part.Type == blockText && part.Text == nil {
+		return toolResultPart{}, false
+	}
+	return *part, true
 }

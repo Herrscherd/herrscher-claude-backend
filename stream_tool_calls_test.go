@@ -34,8 +34,72 @@ func TestToolCallStartCarriesTheToolUseID(t *testing.T) {
 	}
 }
 
+func sizeOf(count int) *int {
+	return &count
+}
+
+func TestEmptyToolResultIsMeasuredAsZeroBytes(t *testing.T) {
+	result := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01","content":""}]},"session_id":"s"}`
+	got := collectLines(t, bashStartLine, result)
+	if len(got) != 2 {
+		t.Fatalf("want two events, got %+v", got)
+	}
+	want := contracts.BackendEvent{
+		Kind:     contracts.BackendKindToolDone,
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: sizeOf(0)},
+	}
+	if !sameEvent(t, got[1], want) {
+		t.Fatalf("done = %+v, want %+v", got[1], want)
+	}
+}
+
 func TestSuccessfulToolResultClosesTheCall(t *testing.T) {
 	got := collectLines(t, bashStartLine, bashOKLine)
+	if len(got) != 2 {
+		t.Fatalf("want two events, got %+v", got)
+	}
+	want := contracts.BackendEvent{
+		Kind:     contracts.BackendKindToolDone,
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: sizeOf(16)},
+	}
+	if !sameEvent(t, got[1], want) {
+		t.Fatalf("done = %+v, want %+v", got[1], want)
+	}
+}
+
+func TestToolResultCarriesTheBytesOfItsTextOnly(t *testing.T) {
+	result := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01","content":[{"type":"text","text":"héllo"},{"type":"image","source":{"type":"base64","data":"AAAA"}}]}]},"session_id":"s"}`
+	got := collectLines(t, bashStartLine, result)
+	if len(got) != 2 {
+		t.Fatalf("want two events, got %+v", got)
+	}
+	want := contracts.BackendEvent{
+		Kind:     contracts.BackendKindToolDone,
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: sizeOf(6)},
+	}
+	if !sameEvent(t, got[1], want) {
+		t.Fatalf("done = %+v, want %+v", got[1], want)
+	}
+}
+
+func TestSeparatorBetweenTextBlocksIsNotCounted(t *testing.T) {
+	result := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01","content":[{"type":"text","text":"a"},{"type":"text","text":"b"}]}]},"session_id":"s"}`
+	got := collectLines(t, bashStartLine, result)
+	if len(got) != 2 {
+		t.Fatalf("want two events, got %+v", got)
+	}
+	want := contracts.BackendEvent{
+		Kind:     contracts.BackendKindToolDone,
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: sizeOf(2)},
+	}
+	if !sameEvent(t, got[1], want) {
+		t.Fatalf("done = %+v, want %+v", got[1], want)
+	}
+}
+
+func TestAbsentToolResultContentIsNotMeasured(t *testing.T) {
+	result := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01"}]},"session_id":"s"}`
+	got := collectLines(t, bashStartLine, result)
 	if len(got) != 2 {
 		t.Fatalf("want two events, got %+v", got)
 	}
@@ -48,6 +112,70 @@ func TestSuccessfulToolResultClosesTheCall(t *testing.T) {
 	}
 }
 
+func TestNullToolResultContentIsNotMeasured(t *testing.T) {
+	result := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01","content":null}]},"session_id":"s"}`
+	got := collectLines(t, bashStartLine, result)
+	if len(got) != 2 {
+		t.Fatalf("want two events, got %+v", got)
+	}
+	want := contracts.BackendEvent{
+		Kind:     contracts.BackendKindToolDone,
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded},
+	}
+	if !sameEvent(t, got[1], want) {
+		t.Fatalf("done = %+v, want %+v", got[1], want)
+	}
+}
+
+func TestUnexpectedShapeToolResultContentIsNotMeasured(t *testing.T) {
+	shapes := map[string]string{
+		"object": `{"x":1}`,
+		"number": `5`,
+	}
+	for name, content := range shapes {
+		t.Run(name, func(t *testing.T) {
+			result := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01","content":` + content + `}]},"session_id":"s"}`
+			got := collectLines(t, bashStartLine, result)
+			if len(got) != 2 {
+				t.Fatalf("want two events, got %+v", got)
+			}
+			want := contracts.BackendEvent{
+				Kind:     contracts.BackendKindToolDone,
+				ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded},
+			}
+			if !sameEvent(t, got[1], want) {
+				t.Fatalf("done = %+v, want %+v", got[1], want)
+			}
+		})
+	}
+}
+
+func TestUnreadableToolResultElementIsNotMeasured(t *testing.T) {
+	elements := map[string]string{
+		"number element":    `[5]`,
+		"null element":      `[null]`,
+		"text not a string": `[{"type":"text","text":5}]`,
+		"text null":         `[{"type":"text","text":null}]`,
+		"text missing":      `[{"type":"text"}]`,
+	}
+	for name, content := range elements {
+		t.Run(name, func(t *testing.T) {
+			result := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01","content":` + content + `}]},"session_id":"s"}`
+			got := collectLines(t, bashStartLine, result)
+			if len(got) != 2 {
+				t.Fatalf("want two events, got %+v", got)
+			}
+			want := contracts.BackendEvent{
+				Kind:     contracts.BackendKindToolDone,
+				ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded},
+			}
+			if !sameEvent(t, got[1], want) {
+				t.Fatalf("done = %+v, want %+v", got[1], want)
+			}
+		})
+	}
+}
+
 func TestFailedToolResultCarriesItsReason(t *testing.T) {
 	failure := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01","content":"exit status 1: missing go.sum entry","is_error":true}]},"session_id":"s"}`
 	got := collectLines(t, bashStartLine, failure)
@@ -56,7 +184,7 @@ func TestFailedToolResultCarriesItsReason(t *testing.T) {
 	}
 	want := contracts.BackendEvent{
 		Kind:     contracts.BackendKindToolDone,
-		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallFailed, Error: "exit status 1: missing go.sum entry"},
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallFailed, Error: "exit status 1: missing go.sum entry", OutputBytes: sizeOf(35)},
 	}
 	if !sameEvent(t, got[1], want) {
 		t.Fatalf("failure = %+v, want %+v", got[1], want)
@@ -85,14 +213,17 @@ func TestFailedToolResultReasonIsBoundedOnARuneBoundary(t *testing.T) {
 	}
 }
 
-func TestFailedToolResultReadsItsTextPastAStrayElement(t *testing.T) {
+func TestFailedToolResultWithUnreadableElementKeepsSizeNilAndReason(t *testing.T) {
 	failure := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01","content":["stray",{"type":"text","text":"permission denied"}],"is_error":true}]},"session_id":"s"}`
 	got := collectLines(t, bashStartLine, failure)
 	if len(got) != 2 || got[1].ToolCall == nil {
 		t.Fatalf("want a failure, got %+v", got)
 	}
+	if got[1].ToolCall.OutputBytes != nil {
+		t.Fatalf("OutputBytes = %d, want nil", *got[1].ToolCall.OutputBytes)
+	}
 	if got[1].ToolCall.State != contracts.ToolCallFailed || got[1].ToolCall.Error != "permission denied" {
-		t.Fatalf("failure = %+v, want the text block as its reason", got[1].ToolCall)
+		t.Fatalf("failure = %+v, want the readable text block as its reason", got[1].ToolCall)
 	}
 }
 
@@ -317,7 +448,7 @@ func TestResultOfATaskReusingAnOpenCallIDClosesThatCall(t *testing.T) {
 	}
 	want := contracts.BackendEvent{
 		Kind:     contracts.BackendKindToolDone,
-		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded},
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: sizeOf(16)},
 	}
 	if !sameEvent(t, got[1], want) {
 		t.Fatalf("done = %+v, want the first result to close the Bash call: %+v", got[1], want)
@@ -385,7 +516,7 @@ func TestTodoWriteDoesNotClaimItsID(t *testing.T) {
 	}
 	doneWant := contracts.BackendEvent{
 		Kind:     contracts.BackendKindToolDone,
-		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded},
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: sizeOf(16)},
 	}
 	if !sameEvent(t, got[2], doneWant) {
 		t.Fatalf("done = %+v, want the Bash call to close under toolu_01: %+v", got[2], doneWant)
@@ -558,7 +689,7 @@ func TestDuplicateStartOfAnOpenCallIsAPlainToolEvent(t *testing.T) {
 	}
 	want := contracts.BackendEvent{
 		Kind:     contracts.BackendKindToolDone,
-		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded},
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: sizeOf(16)},
 	}
 	if !sameEvent(t, got[2], want) {
 		t.Fatalf("done = %+v, want %+v", got[2], want)
