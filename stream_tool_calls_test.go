@@ -41,7 +41,22 @@ func TestSuccessfulToolResultClosesTheCall(t *testing.T) {
 	}
 	want := contracts.BackendEvent{
 		Kind:     contracts.BackendKindToolDone,
-		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded},
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: 16},
+	}
+	if !sameEvent(t, got[1], want) {
+		t.Fatalf("done = %+v, want %+v", got[1], want)
+	}
+}
+
+func TestToolResultCarriesTheBytesOfItsTextOnly(t *testing.T) {
+	result := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01","content":[{"type":"text","text":"héllo"},{"type":"image","source":{"type":"base64","data":"AAAA"}}]}]},"session_id":"s"}`
+	got := collectLines(t, bashStartLine, result)
+	if len(got) != 2 {
+		t.Fatalf("want two events, got %+v", got)
+	}
+	want := contracts.BackendEvent{
+		Kind:     contracts.BackendKindToolDone,
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: 6},
 	}
 	if !sameEvent(t, got[1], want) {
 		t.Fatalf("done = %+v, want %+v", got[1], want)
@@ -56,7 +71,7 @@ func TestFailedToolResultCarriesItsReason(t *testing.T) {
 	}
 	want := contracts.BackendEvent{
 		Kind:     contracts.BackendKindToolDone,
-		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallFailed, Error: "exit status 1: missing go.sum entry"},
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallFailed, Error: "exit status 1: missing go.sum entry", OutputBytes: 35},
 	}
 	if !sameEvent(t, got[1], want) {
 		t.Fatalf("failure = %+v, want %+v", got[1], want)
@@ -317,7 +332,7 @@ func TestResultOfATaskReusingAnOpenCallIDClosesThatCall(t *testing.T) {
 	}
 	want := contracts.BackendEvent{
 		Kind:     contracts.BackendKindToolDone,
-		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded},
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: 16},
 	}
 	if !sameEvent(t, got[1], want) {
 		t.Fatalf("done = %+v, want the first result to close the Bash call: %+v", got[1], want)
@@ -385,7 +400,7 @@ func TestTodoWriteDoesNotClaimItsID(t *testing.T) {
 	}
 	doneWant := contracts.BackendEvent{
 		Kind:     contracts.BackendKindToolDone,
-		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded},
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: 16},
 	}
 	if !sameEvent(t, got[2], doneWant) {
 		t.Fatalf("done = %+v, want the Bash call to close under toolu_01: %+v", got[2], doneWant)
@@ -558,7 +573,7 @@ func TestDuplicateStartOfAnOpenCallIsAPlainToolEvent(t *testing.T) {
 	}
 	want := contracts.BackendEvent{
 		Kind:     contracts.BackendKindToolDone,
-		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded},
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: 16},
 	}
 	if !sameEvent(t, got[2], want) {
 		t.Fatalf("done = %+v, want %+v", got[2], want)
