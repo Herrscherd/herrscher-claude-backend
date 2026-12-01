@@ -35,6 +35,11 @@
     "other": "directory whose .claude/skills the agent loads, passed as --add-dir (stream only); host-supplied"
   },
   {
+      "id": "setting.deferred_tools",
+      "description": "Help of the deferred-tools setting",
+      "other": "loads tool definitions on demand through a tool search, unless env already sets ENABLE_TOOL_SEARCH"
+  },
+  {
     "id": "gateway.pair_incomplete",
     "description": "A session refused to spawn because a gateway base URL came without its API key",
     "other": "refusing to spawn: the session would run on the machine's own subscription while being routed through the gateway"

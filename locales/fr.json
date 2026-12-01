@@ -35,6 +35,11 @@
     "other": "dossier dont l'agent charge les .claude/skills, passé en --add-dir (stream seulement) ; fourni par l'hôte"
   },
   {
+      "id": "setting.deferred_tools",
+      "description": "Aide du réglage deferred-tools",
+      "other": "charge les définitions d'outils à la demande par une recherche d'outils, sauf si env fixe déjà ENABLE_TOOL_SEARCH"
+  },
+  {
     "id": "gateway.pair_incomplete",
     "description": "Une session refusée au lancement parce qu'une URL de base de passerelle arrive sans sa clé d'API",
     "other": "lancement refusé : la session tournerait sur l'abonnement de la machine alors qu'elle passe par la passerelle"

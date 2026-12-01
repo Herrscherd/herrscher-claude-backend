@@ -19,7 +19,7 @@ const nonBreakingSpace = " "
 
 func allMessageKeys() []string {
 	return []string{
-		keySettingCmd, keySettingModel, keySettingStream, keySettingDir, keySettingKind, keySettingEnv, keySettingSkillRoot,
+		keySettingCmd, keySettingModel, keySettingStream, keySettingDir, keySettingKind, keySettingEnv, keySettingSkillRoot, keySettingDeferredTools,
 		keyGatewayPairIncomplete,
 		keyApprovalUnreachable, keyApprovalNoTurn, keyApprovalMismatch, keyApprovalOpenFailed, keyApprovalPathTooLong, keyApprovalDirFailed,
 		keyModelsRefused, keyModelsPagination, keyModelsTooMany, keyModelsRedirect,
@@ -188,6 +188,7 @@ func TestEnglishMessages(t *testing.T) {
 		keySettingKind:           "backend kind",
 		keySettingEnv:            "per-session env injected at spawn (K=V per line); host-supplied, never from the environment",
 		keySettingSkillRoot:      "directory whose .claude/skills the agent loads, passed as --add-dir (stream only); host-supplied",
+		keySettingDeferredTools:  "loads tool definitions on demand through a tool search, unless env already sets ENABLE_TOOL_SEARCH",
 		keyGatewayPairIncomplete: "refusing to spawn: the session would run on the machine's own subscription while being routed through the gateway",
 		keyModelsRefused:         "models endpoint refused the request",
 		keyModelsPagination:      "models endpoint paginates without a cursor",
@@ -212,6 +213,7 @@ func TestFrenchMessages(t *testing.T) {
 		keySettingKind:           "type de backend",
 		keySettingSkillRoot:      "dossier dont l'agent charge les .claude/skills, passé en --add-dir (stream seulement)" + nonBreakingSpace + "; fourni par l'hôte",
 		keySettingEnv:            "environnement propre à la session, injecté au lancement (K=V par ligne)" + nonBreakingSpace + "; fourni par l'hôte, jamais lu depuis l'environnement",
+		keySettingDeferredTools:  "charge les définitions d'outils à la demande par une recherche d'outils, sauf si env fixe déjà ENABLE_TOOL_SEARCH",
 		keyGatewayPairIncomplete: "lancement refusé" + nonBreakingSpace + ": la session tournerait sur l'abonnement de la machine alors qu'elle passe par la passerelle",
 		keyModelsRefused:         "le service de liste des modèles a refusé la requête",
 		keyModelsPagination:      "le service de liste des modèles annonce une page suivante sans curseur",
@@ -279,13 +281,14 @@ func TestErrorsCarryTheCatalogEnglish(t *testing.T) {
 func TestSettingHelpEqualsEnglishCatalog(t *testing.T) {
 	t.Parallel()
 	keys := map[string]string{
-		"cmd":        keySettingCmd,
-		"model":      keySettingModel,
-		"stream":     keySettingStream,
-		"dir":        keySettingDir,
-		"kind":       keySettingKind,
-		"env":        keySettingEnv,
-		"skill-root": keySettingSkillRoot,
+		"cmd":            keySettingCmd,
+		"model":          keySettingModel,
+		"stream":         keySettingStream,
+		"dir":            keySettingDir,
+		"kind":           keySettingKind,
+		"env":            keySettingEnv,
+		"skill-root":     keySettingSkillRoot,
+		"deferred-tools": keySettingDeferredTools,
 	}
 	var found bool
 	for _, plugin := range contracts.Default.Backends() {

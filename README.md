@@ -31,6 +31,11 @@ There is one more setting, `env`, and it has no environment binding on purpose.
 The host injects it per session, `K=V` per line, merged onto every spawned
 child. It is never read from the daemon's own environment.
 
+`deferred-tools` has no environment binding either. Set to `true`, it loads the
+tool definitions on demand through the CLI's tool search: the backend adds
+`ENABLE_TOOL_SEARCH=auto` to the spawn environment. It is off by default, and an
+`ENABLE_TOOL_SEARCH` already present in `env` is kept as written, whatever its value.
+
 `skill-root` has no environment binding either. The host sets it to the
 directory that holds the skills a session learned, and the stream strategy
 passes it to every spawn as `--add-dir <root>`. The CLI then loads the skills

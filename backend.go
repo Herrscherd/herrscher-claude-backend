@@ -44,6 +44,8 @@ type Config struct {
 	Env map[string]string
 
 	SkillRoot string
+
+	DeferredTools bool
 }
 
 func resolveBackend(kind string, stream bool) string {
@@ -98,7 +100,8 @@ func spawnEnv(base []string, env map[string]string) []string {
 // Kind/Stream) and returns an error if the oneshot kind has an empty Cmd, or
 // if the injected environment carries a gateway base URL with no token.
 func NewBackend(ctx context.Context, cfg Config) (contracts.Backend, error) {
-	if err := checkGatewayPair(cfg.Env); err != nil {
+	env := withDeferredToolSearch(cfg.Env, cfg.DeferredTools)
+	if err := checkGatewayPair(env); err != nil {
 		return nil, err
 	}
 	switch resolveBackend(cfg.Kind, cfg.Stream) {
@@ -106,12 +109,12 @@ func NewBackend(ctx context.Context, cfg Config) (contracts.Backend, error) {
 		if strings.TrimSpace(cfg.Cmd) == "" {
 			return nil, ErrOneshotNeedsCmd
 		}
-		cmdStr, env := cfg.Cmd, cfg.Env
+		cmdStr := cfg.Cmd
 		return &oneShotResponder{run: func(ctx context.Context, p contracts.Prompt) (string, error) {
 			return runOneShot(ctx, cmdStr, env, p)
 		}}, nil
 	default:
-		return newStreamResponder(ctx, withSkillRoot(streamBase(strings.Fields(cfg.Cmd)), cfg.SkillRoot), cfg.Model, cfg.ResumeID, cfg.Dir, cfg.Env), nil
+		return newStreamResponder(ctx, withSkillRoot(streamBase(strings.Fields(cfg.Cmd)), cfg.SkillRoot), cfg.Model, cfg.ResumeID, cfg.Dir, env), nil
 	}
 }
 
