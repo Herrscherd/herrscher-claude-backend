@@ -111,25 +111,30 @@ func toolResultSize(content json.RawMessage) *int {
 	if len(content) == 0 || string(content) == "null" {
 		return nil
 	}
+	texts, readable := toolResultTexts(content)
+	if !readable {
+		return nil
+	}
 	size := 0
-	for _, text := range toolResultTexts(content) {
+	for _, text := range texts {
 		size += len(text)
 	}
 	return &size
 }
 
 func toolResultText(content json.RawMessage) string {
-	return strings.Join(toolResultTexts(content), "\n")
+	texts, _ := toolResultTexts(content)
+	return strings.Join(texts, "\n")
 }
 
-func toolResultTexts(content json.RawMessage) []string {
+func toolResultTexts(content json.RawMessage) ([]string, bool) {
 	var text string
 	if json.Unmarshal(content, &text) == nil {
-		return []string{text}
+		return []string{text}, true
 	}
 	var parts []json.RawMessage
 	if json.Unmarshal(content, &parts) != nil {
-		return nil
+		return nil, false
 	}
 	var texts []string
 	for _, part := range decodeElements[contentBlock](parts) {
@@ -137,5 +142,5 @@ func toolResultTexts(content json.RawMessage) []string {
 			texts = append(texts, part.Text)
 		}
 	}
-	return texts
+	return texts, true
 }
