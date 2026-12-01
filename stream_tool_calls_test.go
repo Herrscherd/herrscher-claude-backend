@@ -82,6 +82,51 @@ func TestToolResultCarriesTheBytesOfItsTextOnly(t *testing.T) {
 	}
 }
 
+func TestSeparatorBetweenTextBlocksIsNotCounted(t *testing.T) {
+	result := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01","content":[{"type":"text","text":"a"},{"type":"text","text":"b"}]}]},"session_id":"s"}`
+	got := collectLines(t, bashStartLine, result)
+	if len(got) != 2 {
+		t.Fatalf("want two events, got %+v", got)
+	}
+	want := contracts.BackendEvent{
+		Kind:     contracts.BackendKindToolDone,
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: sizeOf(2)},
+	}
+	if !sameEvent(t, got[1], want) {
+		t.Fatalf("done = %+v, want %+v", got[1], want)
+	}
+}
+
+func TestAbsentToolResultContentIsNotMeasured(t *testing.T) {
+	result := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01"}]},"session_id":"s"}`
+	got := collectLines(t, bashStartLine, result)
+	if len(got) != 2 {
+		t.Fatalf("want two events, got %+v", got)
+	}
+	want := contracts.BackendEvent{
+		Kind:     contracts.BackendKindToolDone,
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded},
+	}
+	if !sameEvent(t, got[1], want) {
+		t.Fatalf("done = %+v, want %+v", got[1], want)
+	}
+}
+
+func TestNullToolResultContentIsNotMeasured(t *testing.T) {
+	result := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01","content":null}]},"session_id":"s"}`
+	got := collectLines(t, bashStartLine, result)
+	if len(got) != 2 {
+		t.Fatalf("want two events, got %+v", got)
+	}
+	want := contracts.BackendEvent{
+		Kind:     contracts.BackendKindToolDone,
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded},
+	}
+	if !sameEvent(t, got[1], want) {
+		t.Fatalf("done = %+v, want %+v", got[1], want)
+	}
+}
+
 func TestFailedToolResultCarriesItsReason(t *testing.T) {
 	failure := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_01","content":"exit status 1: missing go.sum entry","is_error":true}]},"session_id":"s"}`
 	got := collectLines(t, bashStartLine, failure)

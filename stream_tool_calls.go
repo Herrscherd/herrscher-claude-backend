@@ -93,8 +93,7 @@ func (p *turnParser) toolFinish(block toolResultBlock) (contracts.BackendEvent, 
 		return contracts.BackendEvent{}, false
 	}
 	output := toolResultText(block.Content)
-	size := len(output)
-	call := &contracts.ToolCall{ID: block.ToolUseID, Tool: tool, State: contracts.ToolCallSucceeded, OutputBytes: &size}
+	call := &contracts.ToolCall{ID: block.ToolUseID, Tool: tool, State: contracts.ToolCallSucceeded, OutputBytes: toolResultSize(block.Content)}
 	if block.IsError.failed {
 		call.State = contracts.ToolCallFailed
 		call.Error = truncateRunes(strings.TrimSpace(output), maxToolErrorRunes)
@@ -108,14 +107,29 @@ func (p *turnParser) warnUnclaimedTask() {
 	}
 }
 
+func toolResultSize(content json.RawMessage) *int {
+	if len(content) == 0 || string(content) == "null" {
+		return nil
+	}
+	size := 0
+	for _, text := range toolResultTexts(content) {
+		size += len(text)
+	}
+	return &size
+}
+
 func toolResultText(content json.RawMessage) string {
+	return strings.Join(toolResultTexts(content), "\n")
+}
+
+func toolResultTexts(content json.RawMessage) []string {
 	var text string
 	if json.Unmarshal(content, &text) == nil {
-		return text
+		return []string{text}
 	}
 	var parts []json.RawMessage
 	if json.Unmarshal(content, &parts) != nil {
-		return ""
+		return nil
 	}
 	var texts []string
 	for _, part := range decodeElements[contentBlock](parts) {
@@ -123,5 +137,5 @@ func toolResultText(content json.RawMessage) string {
 			texts = append(texts, part.Text)
 		}
 	}
-	return strings.Join(texts, "\n")
+	return texts
 }
