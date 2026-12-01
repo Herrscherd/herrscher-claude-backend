@@ -34,8 +34,8 @@ func TestToolCallStartCarriesTheToolUseID(t *testing.T) {
 	}
 }
 
-func sizeOf(bytes int) *int {
-	return &bytes
+func sizeOf(count int) *int {
+	return &count
 }
 
 func TestEmptyToolResultIsMeasuredAsZeroBytes(t *testing.T) {
