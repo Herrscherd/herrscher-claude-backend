@@ -37,7 +37,7 @@ func probeEnvNames() []string {
 		contracts.EnvAnthropicAPIKey,
 		contracts.EnvAnthropicBaseURL,
 		legacyAnthropicAuthVar,
-		"CLAUDE_CODE_OAUTH_TOKEN",
+		oauthTokenEnv,
 	}
 }
 
