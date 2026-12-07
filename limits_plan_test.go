@@ -19,6 +19,7 @@ func TestPlanName(t *testing.T) {
 		{name: "max with the 20x tier", subscriptionType: "max", rateLimitTier: "default_claude_max_20x", want: "Ultra"},
 		{name: "max with the 5x tier", subscriptionType: "max", rateLimitTier: "default_claude_max_5x", want: "Max"},
 		{name: "max with an unknown tier", subscriptionType: "max", rateLimitTier: "default_claude_max", want: "Max"},
+		{name: "max with 20x before a suffix", subscriptionType: "max", rateLimitTier: "default_claude_max_20x_legacy", want: "Max"},
 		{name: "max without a tier", subscriptionType: "max", want: "Max"},
 		{name: "ultra ignores the tier", subscriptionType: "ultra", rateLimitTier: "default_claude_max_5x", want: "Ultra"},
 		{name: "ultra in upper case", subscriptionType: "ULTRA", want: "Ultra"},
