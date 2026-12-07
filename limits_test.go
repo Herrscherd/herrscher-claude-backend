@@ -175,6 +175,13 @@ func TestLimitsFromFailures(t *testing.T) {
 			expiresAt: testNow().Add(time.Hour),
 			status:    http.StatusUnauthorized,
 			body:      `{}`,
+			wantCause: contracts.ErrLimitsUnauthorized,
+		},
+		{
+			name:      "permission refused",
+			expiresAt: testNow().Add(time.Hour),
+			status:    http.StatusForbidden,
+			body:      `{}`,
 			wantCause: errUsageRefused,
 		},
 		{
