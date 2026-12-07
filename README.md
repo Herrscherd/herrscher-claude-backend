@@ -568,12 +568,11 @@ section. The backend maps `five_hour`, `seven_day` and the weekly windows of eac
 model family, whether they come as `seven_day_<family>` or in the `limits`
 array, to `contracts.Limit`. The `seven_day_<family>` keys are kept only for the
 families of the model catalogue (`Models`); other keys such as
-`seven_day_oauth_apps` are ignored. When the plan is known, a missing, expired
-or unusable token, a response with no known window, an unreadable body, a 403, a
-429 or a 5xx return the plan with no limits and no error. A token the vendor
-refuses with a 401 matches `contracts.ErrLimitsUnauthorized` whatever the plan.
-When the plan is empty, every one of these failures matches
-`ErrLimitsUnavailable`. The token is never logged and never put in an error. The
+`seven_day_oauth_apps` are ignored. A response with no known window returns the
+plan alone, with no limits and no error, when the plan is known. A missing,
+expired or unusable token, an unreadable body, a 403, a 429 or a 5xx match
+`ErrLimitsUnavailable` whatever the plan, and a token the vendor refuses with a
+401 matches `contracts.ErrLimitsUnauthorized`. The token is never logged and never put in an error. The
 HTTP client has no timeout of its own: its deadline is the context of the
 caller.
 

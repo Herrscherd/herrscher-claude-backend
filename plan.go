@@ -8,8 +8,8 @@ import (
 
 const (
 	planMax        = "max"
-	planMaxSuffix  = "20x"
-	planMax5x      = "5x"
+	planTwentyTier = "20x"
+	planFiveTier   = "5x"
 	planMaxTwenty  = "Max 20×"
 	planMaxFive    = "Max 5×"
 	planMaxDefault = "Max"
@@ -37,9 +37,9 @@ func planName(subscriptionType, rateLimitTier string) string {
 func maxPlanName(rateLimitTier string) string {
 	tier := strings.ToLower(strings.TrimSpace(rateLimitTier))
 	switch {
-	case strings.HasSuffix(tier, planMaxSuffix):
+	case strings.HasSuffix(tier, planTwentyTier):
 		return planMaxTwenty
-	case strings.HasSuffix(tier, planMax5x):
+	case strings.HasSuffix(tier, planFiveTier):
 		return planMaxFive
 	}
 	return planMaxDefault

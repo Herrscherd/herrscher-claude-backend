@@ -80,7 +80,8 @@ func TestLimitsFromReportsThePlan(t *testing.T) {
 			expiresAt:        testNow().Add(time.Hour),
 			status:           http.StatusForbidden,
 			body:             `{}`,
-			wantPlan:         "Pro",
+			wantErr:          true,
+			wantCause:        errUsageRefused,
 		},
 		{
 			name:             "pro with a server error",
@@ -88,7 +89,8 @@ func TestLimitsFromReportsThePlan(t *testing.T) {
 			expiresAt:        testNow().Add(time.Hour),
 			status:           http.StatusInternalServerError,
 			body:             `{}`,
-			wantPlan:         "Pro",
+			wantErr:          true,
+			wantCause:        errUsageRefused,
 		},
 		{
 			name:             "pro with an expired token",
@@ -96,7 +98,8 @@ func TestLimitsFromReportsThePlan(t *testing.T) {
 			expiresAt:        testNow().Add(-time.Minute),
 			status:           http.StatusOK,
 			body:             `{}`,
-			wantPlan:         "Pro",
+			wantErr:          true,
+			wantCause:        contracts.ErrLimitsUnavailable,
 		},
 		{
 			name:             "max with the token refused",
