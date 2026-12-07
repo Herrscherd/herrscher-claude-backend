@@ -33,8 +33,10 @@ type credentialsFile struct {
 }
 
 type oauthCredentials struct {
-	AccessToken string `json:"accessToken"`
-	ExpiresAt   int64  `json:"expiresAt"`
+	AccessToken      string `json:"accessToken"`
+	ExpiresAt        int64  `json:"expiresAt"`
+	SubscriptionType string `json:"subscriptionType"`
+	RateLimitTier    string `json:"rateLimitTier"`
 }
 
 func probeGetenv(access contracts.ProbeAccess) func(string) string {
@@ -55,29 +57,36 @@ func accountConfigDir(getenv func(string) string) string {
 	return filepath.Join(home, nativeConfigDirName)
 }
 
-func readOAuthToken(getenv func(string) string, now time.Time) (string, error) {
+func readOAuth(getenv func(string) string) (oauthCredentials, error) {
 	if token := strings.TrimSpace(getenv(oauthEnvName)); token != "" {
-		return token, nil
+		return oauthCredentials{AccessToken: token}, nil
 	}
 	dir := accountConfigDir(getenv)
 	if dir == "" {
-		return "", fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, errNoOAuthLogin)
+		return oauthCredentials{}, fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, errNoOAuthLogin)
 	}
 	credentials, err := readCredentials(filepath.Join(dir, credentialsFileName))
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, errNoOAuthLogin)
+		return oauthCredentials{}, fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, errNoOAuthLogin)
 	}
 	if err != nil {
-		return "", limitsUnavailable(err)
+		return oauthCredentials{}, limitsUnavailable(err)
 	}
-	oauth := credentials.ClaudeAiOauth
-	if oauth == nil || strings.TrimSpace(oauth.AccessToken) == "" {
+	if credentials.ClaudeAiOauth == nil {
+		return oauthCredentials{}, fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, errNoOAuthLogin)
+	}
+	return *credentials.ClaudeAiOauth, nil
+}
+
+func usableToken(oauth oauthCredentials, now time.Time) (string, error) {
+	token := strings.TrimSpace(oauth.AccessToken)
+	if token == "" {
 		return "", fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, errNoOAuthLogin)
 	}
 	if oauth.ExpiresAt > 0 && !now.Before(time.UnixMilli(oauth.ExpiresAt)) {
 		return "", fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, errOAuthExpired)
 	}
-	return strings.TrimSpace(oauth.AccessToken), nil
+	return token, nil
 }
 
 func readCredentials(path string) (credentialsFile, error) {

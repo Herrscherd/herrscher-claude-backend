@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -52,7 +53,7 @@ type usageScope struct {
 	} `json:"model"`
 }
 
-func limits(ctx context.Context, access contracts.ProbeAccess) ([]contracts.Limit, error) {
+func limits(ctx context.Context, access contracts.ProbeAccess) (contracts.LimitReport, error) {
 	return limitsFrom(ctx, access, newUsageClient(), anthropicAPIBaseURL, time.Now())
 }
 
@@ -60,11 +61,27 @@ func newUsageClient() *http.Client {
 	return &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
-func limitsFrom(ctx context.Context, access contracts.ProbeAccess, client *http.Client, baseURL string, now time.Time) ([]contracts.Limit, error) {
-	token, err := readOAuthToken(probeGetenv(access), now)
+func limitsFrom(ctx context.Context, access contracts.ProbeAccess, client *http.Client, baseURL string, now time.Time) (contracts.LimitReport, error) {
+	oauth, err := readOAuth(probeGetenv(access))
 	if err != nil {
-		return nil, err
+		return contracts.LimitReport{}, err
 	}
+	plan := planName(oauth.SubscriptionType, oauth.RateLimitTier)
+	token, err := usableToken(oauth, now)
+	if err != nil {
+		return planOnly(plan, err)
+	}
+	limits, err := fetchLimits(ctx, client, baseURL, token)
+	if errors.Is(err, contracts.ErrLimitsUnauthorized) {
+		return contracts.LimitReport{}, err
+	}
+	if err != nil {
+		return planOnly(plan, err)
+	}
+	return contracts.LimitReport{Plan: plan, Limits: limits}, nil
+}
+
+func fetchLimits(ctx context.Context, client *http.Client, baseURL, token string) ([]contracts.Limit, error) {
 	report, err := fetchUsage(ctx, client, baseURL, token)
 	if err != nil {
 		return nil, limitsUnavailable(err)
@@ -74,6 +91,13 @@ func limitsFrom(ctx context.Context, access contracts.ProbeAccess, client *http.
 		return nil, limitsUnavailable(err)
 	}
 	return limits, nil
+}
+
+func planOnly(plan string, cause error) (contracts.LimitReport, error) {
+	if plan == "" {
+		return contracts.LimitReport{}, cause
+	}
+	return contracts.LimitReport{Plan: plan}, nil
 }
 
 func limitsUnavailable(cause error) error {
