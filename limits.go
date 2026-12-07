@@ -101,7 +101,9 @@ func fetchUsage(ctx context.Context, client *http.Client, baseURL, token string)
 
 func decodeUsage(response *http.Response) (map[string]json.RawMessage, error) {
 	switch {
-	case response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden:
+	case response.StatusCode == http.StatusUnauthorized:
+		return nil, fmt.Errorf("%w: %w: %s", contracts.ErrLimitsUnauthorized, errUsageRefused, response.Status)
+	case response.StatusCode == http.StatusForbidden:
 		return nil, fmt.Errorf("%w: %s", errUsageRefused, response.Status)
 	case response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices:
 		return nil, fmt.Errorf("%w: %s", errUsageRefused, response.Status)
