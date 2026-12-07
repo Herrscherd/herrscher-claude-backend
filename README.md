@@ -556,9 +556,10 @@ credentials are `down`, a server error is `degraded`, and a missing CLI is
 `Limits` returns a `LimitReport`. Its `Plan` is the plan name the claude CLI
 shows, read from `subscriptionType` and `rateLimitTier` of the same
 `claudeAiOauth` entry as the token, in `<config>/.credentials.json`: `max` with
-a tier ending in `20x` gives `Max 20×`, a tier ending in `5x` gives `Max 5×`,
-any other `max` gives `Max`, `pro`, `team`, `enterprise` and `free` give their
-capitalised name, another non-empty value gets an upper initial, and an empty
+a tier ending in `20x` gives `Ultra`, any other `max`, a tier ending in `5x`
+included, gives `Max`, `ultra` gives `Ultra` whatever the tier, `pro`, `team`,
+`enterprise` and `free` give their capitalised name, another non-empty value
+gets an upper initial, and an empty
 value gives an empty plan. A token taken from `CLAUDE_CODE_OAUTH_TOKEN` carries
 no plan, so its plan is empty.
 
