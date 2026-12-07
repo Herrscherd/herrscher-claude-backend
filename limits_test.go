@@ -34,8 +34,14 @@ func testNow() time.Time {
 
 func writeCredentials(t *testing.T, expiresAt time.Time) string {
 	t.Helper()
+	return writePlanCredentials(t, expiresAt, "", "")
+}
+
+func writePlanCredentials(t *testing.T, expiresAt time.Time, subscriptionType, rateLimitTier string) string {
+	t.Helper()
 	dir := t.TempDir()
-	body := `{"claudeAiOauth":{"accessToken":"` + testOAuthToken + `","expiresAt":` + strconv.FormatInt(expiresAt.UnixMilli(), 10) + `}}`
+	body := `{"claudeAiOauth":{"accessToken":"` + testOAuthToken + `","expiresAt":` + strconv.FormatInt(expiresAt.UnixMilli(), 10) +
+		`,"subscriptionType":"` + subscriptionType + `","rateLimitTier":"` + rateLimitTier + `"}}`
 	if err := os.WriteFile(filepath.Join(dir, credentialsFileName), []byte(body), 0o600); err != nil {
 		t.Fatalf("write credentials: %v", err)
 	}
@@ -58,7 +64,7 @@ func TestUnreadableCredentialsAreUnavailable(t *testing.T) {
 	if err := os.Chmod(filepath.Join(dir, credentialsFileName), 0); err != nil {
 		t.Fatalf("chmod credentials: %v", err)
 	}
-	_, err := readOAuthToken(configEnv(dir), testNow())
+	_, err := limitsFrom(context.Background(), contracts.ProbeAccess{Getenv: configEnv(dir)}, newUsageClient(), anthropicAPIBaseURL, testNow())
 	assertUsageFailure(t, err, nil)
 }
 
@@ -101,10 +107,11 @@ func TestLimitsFromReadsUsageEndpoint(t *testing.T) {
 	server := usageServer(t, http.StatusOK, usageBody, &gotAuth, &gotBeta)
 	dir := writeCredentials(t, testNow().Add(time.Hour))
 
-	limits, err := limitsFrom(context.Background(), contracts.ProbeAccess{Getenv: configEnv(dir)}, newUsageClient(), server.URL, testNow())
+	report, err := limitsFrom(context.Background(), contracts.ProbeAccess{Getenv: configEnv(dir)}, newUsageClient(), server.URL, testNow())
 	if err != nil {
 		t.Fatalf("limitsFrom: %v", err)
 	}
+	limits := report.Limits
 	if gotAuth != "Bearer "+testOAuthToken {
 		t.Fatalf("Authorization = %q, want the bearer token", gotAuth)
 	}

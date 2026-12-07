@@ -553,17 +553,28 @@ cheapest native model, with no tool: a rate limit is `degraded`, refused
 credentials are `down`, a server error is `degraded`, and a missing CLI is
 `down`.
 
-`Limits` reads `GET https://api.anthropic.com/api/oauth/usage` with the OAuth
-access token stored under `claudeAiOauth` in `<config>/.credentials.json`, where
-`<config>` is the same directory as in the history section. It maps `five_hour`,
-`seven_day` and the weekly windows of each model family, whether they come as
-`seven_day_<family>` or in the `limits` array, to `contracts.Limit`. The
-`seven_day_<family>` keys are kept only for the families of the model catalogue
-(`Models`); other keys such as `seven_day_oauth_apps` are ignored. A response
-with no known window, an unreadable body, an absent, expired or refused token, a
-429 or a 5xx all return an error matching `ErrLimitsUnavailable`. The token is
-never logged and never put in an error. The HTTP client has no timeout of its
-own: its deadline is the context of the caller.
+`Limits` returns a `LimitReport`. Its `Plan` is the plan name the claude CLI
+shows, read from `subscriptionType` and `rateLimitTier` of the same
+`claudeAiOauth` entry as the token, in `<config>/.credentials.json`: `max` with
+a tier ending in `20x` gives `Max 20×`, a tier ending in `5x` gives `Max 5×`,
+any other `max` gives `Max`, `pro`, `team`, `enterprise` and `free` give their
+capitalised name, another non-empty value gets an upper initial, and an empty
+value gives an empty plan. A token taken from `CLAUDE_CODE_OAUTH_TOKEN` carries
+no plan, so its plan is empty.
+
+The limits come from `GET https://api.anthropic.com/api/oauth/usage` with the
+OAuth access token, where `<config>` is the same directory as in the history
+section. The backend maps `five_hour`, `seven_day` and the weekly windows of each
+model family, whether they come as `seven_day_<family>` or in the `limits`
+array, to `contracts.Limit`. The `seven_day_<family>` keys are kept only for the
+families of the model catalogue (`Models`); other keys such as
+`seven_day_oauth_apps` are ignored. A response with no known window returns the
+plan alone, with no limits and no error, when the plan is known. A missing,
+expired or unusable token, an unreadable body, a 403, a 429 or a 5xx match
+`ErrLimitsUnavailable` whatever the plan, and a token the vendor refuses with a
+401 matches `contracts.ErrLimitsUnauthorized`. The token is never logged and never put in an error. The
+HTTP client has no timeout of its own: its deadline is the context of the
+caller.
 
 The endpoint is not a documented API: its shape is the one the claude CLI reads,
 and the CLI itself marks it experimental. `Models` on a result event comes from
