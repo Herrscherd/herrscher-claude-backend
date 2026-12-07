@@ -283,3 +283,14 @@ func assertUsageFailure(t *testing.T, err, wantCause error) {
 		t.Fatalf("error leaks the token: %v", err)
 	}
 }
+
+func TestPermissionRefusalIsNotAnExpiredToken(t *testing.T) {
+	var gotAuth, gotBeta string
+	server := usageServer(t, http.StatusForbidden, `{}`, &gotAuth, &gotBeta)
+	dir := writeCredentials(t, testNow().Add(time.Hour))
+	_, err := limitsFrom(context.Background(), contracts.ProbeAccess{Getenv: configEnv(dir)}, newUsageClient(), server.URL, testNow())
+	assertUsageFailure(t, err, errUsageRefused)
+	if errors.Is(err, contracts.ErrLimitsUnauthorized) {
+		t.Fatalf("a 403 must not read as an expired token: %v", err)
+	}
+}
