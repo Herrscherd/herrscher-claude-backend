@@ -7,12 +7,11 @@ import (
 )
 
 const (
-	planMax        = "max"
-	planTwentyTier = "20x"
-	planFiveTier   = "5x"
-	planMaxTwenty  = "Max 20×"
-	planMaxFive    = "Max 5×"
-	planMaxDefault = "Max"
+	planSubscriptionMax   = "max"
+	planSubscriptionUltra = "ultra"
+	planTierUltra         = "20x"
+	planUltraName         = "Ultra"
+	planMaxName           = "Max"
 )
 
 func planName(subscriptionType, rateLimitTier string) string {
@@ -20,8 +19,10 @@ func planName(subscriptionType, rateLimitTier string) string {
 	switch strings.ToLower(subscription) {
 	case "":
 		return ""
-	case planMax:
+	case planSubscriptionMax:
 		return maxPlanName(rateLimitTier)
+	case planSubscriptionUltra:
+		return planUltraName
 	case "pro":
 		return "Pro"
 	case "team":
@@ -36,13 +37,10 @@ func planName(subscriptionType, rateLimitTier string) string {
 
 func maxPlanName(rateLimitTier string) string {
 	tier := strings.ToLower(strings.TrimSpace(rateLimitTier))
-	switch {
-	case strings.HasSuffix(tier, planTwentyTier):
-		return planMaxTwenty
-	case strings.HasSuffix(tier, planFiveTier):
-		return planMaxFive
+	if strings.HasSuffix(tier, planTierUltra) {
+		return planUltraName
 	}
-	return planMaxDefault
+	return planMaxName
 }
 
 func capitalizeInitial(text string) string {

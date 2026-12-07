@@ -16,10 +16,12 @@ func TestPlanName(t *testing.T) {
 		rateLimitTier    string
 		want             string
 	}{
-		{name: "max with the 20x tier", subscriptionType: "max", rateLimitTier: "default_claude_max_20x", want: "Max 20×"},
-		{name: "max with the 5x tier", subscriptionType: "max", rateLimitTier: "default_claude_max_5x", want: "Max 5×"},
+		{name: "max with the 20x tier", subscriptionType: "max", rateLimitTier: "default_claude_max_20x", want: "Ultra"},
+		{name: "max with the 5x tier", subscriptionType: "max", rateLimitTier: "default_claude_max_5x", want: "Max"},
 		{name: "max with an unknown tier", subscriptionType: "max", rateLimitTier: "default_claude_max", want: "Max"},
 		{name: "max without a tier", subscriptionType: "max", want: "Max"},
+		{name: "ultra ignores the tier", subscriptionType: "ultra", rateLimitTier: "default_claude_max_5x", want: "Ultra"},
+		{name: "ultra in upper case", subscriptionType: "ULTRA", want: "Ultra"},
 		{name: "pro", subscriptionType: "pro", rateLimitTier: "default_claude_pro", want: "Pro"},
 		{name: "team", subscriptionType: "team", rateLimitTier: "default_claude_team", want: "Team"},
 		{name: "enterprise", subscriptionType: "enterprise", want: "Enterprise"},
@@ -62,7 +64,7 @@ func TestLimitsFromReportsThePlan(t *testing.T) {
 			expiresAt:        testNow().Add(time.Hour),
 			status:           http.StatusOK,
 			body:             usageBody,
-			wantPlan:         "Max 20×",
+			wantPlan:         "Ultra",
 			wantLimits:       3,
 		},
 		{
