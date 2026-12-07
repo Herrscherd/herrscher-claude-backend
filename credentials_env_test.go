@@ -7,6 +7,14 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
+func oauthToken(getenv func(string) string, now time.Time) (string, error) {
+	oauth, err := readOAuth(getenv)
+	if err != nil {
+		return "", err
+	}
+	return usableToken(oauth, now)
+}
+
 func TestEnvOAuthTokenIsReadBeforeTheCredentialsFile(t *testing.T) {
 	getenv := func(name string) string {
 		if name == oauthEnvName {
@@ -14,9 +22,9 @@ func TestEnvOAuthTokenIsReadBeforeTheCredentialsFile(t *testing.T) {
 		}
 		return ""
 	}
-	token, err := readOAuthToken(getenv, testNow())
+	token, err := oauthToken(getenv, testNow())
 	if err != nil {
-		t.Fatalf("readOAuthToken: %v", err)
+		t.Fatalf("oauthToken: %v", err)
 	}
 	if token != testOAuthToken {
 		t.Fatalf("token = %q, want %q", token, testOAuthToken)
@@ -34,9 +42,9 @@ func TestEnvOAuthTokenWinsOverAnExpiredCredentialsFile(t *testing.T) {
 		}
 		return ""
 	}
-	token, err := readOAuthToken(getenv, testNow())
+	token, err := oauthToken(getenv, testNow())
 	if err != nil {
-		t.Fatalf("readOAuthToken: %v", err)
+		t.Fatalf("oauthToken: %v", err)
 	}
 	if token != testOAuthToken {
 		t.Fatalf("token = %q, want %q", token, testOAuthToken)
@@ -54,9 +62,9 @@ func TestBlankOAuthTokenFallsBackToTheCredentialsFile(t *testing.T) {
 		}
 		return ""
 	}
-	token, err := readOAuthToken(getenv, testNow())
+	token, err := oauthToken(getenv, testNow())
 	if err != nil {
-		t.Fatalf("readOAuthToken: %v", err)
+		t.Fatalf("oauthToken: %v", err)
 	}
 	if token != testOAuthToken {
 		t.Fatalf("token = %q, want %q", token, testOAuthToken)

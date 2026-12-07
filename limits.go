@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -52,7 +53,7 @@ type usageScope struct {
 	} `json:"model"`
 }
 
-func limits(ctx context.Context, access contracts.ProbeAccess) ([]contracts.Limit, error) {
+func limits(ctx context.Context, access contracts.ProbeAccess) (contracts.LimitReport, error) {
 	return limitsFrom(ctx, access, newUsageClient(), anthropicAPIBaseURL, time.Now())
 }
 
@@ -60,20 +61,28 @@ func newUsageClient() *http.Client {
 	return &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
-func limitsFrom(ctx context.Context, access contracts.ProbeAccess, client *http.Client, baseURL string, now time.Time) ([]contracts.Limit, error) {
-	token, err := readOAuthToken(probeGetenv(access), now)
+func limitsFrom(ctx context.Context, access contracts.ProbeAccess, client *http.Client, baseURL string, now time.Time) (contracts.LimitReport, error) {
+	oauth, err := readOAuth(probeGetenv(access))
 	if err != nil {
-		return nil, err
+		return contracts.LimitReport{}, err
+	}
+	token, err := usableToken(oauth, now)
+	if err != nil {
+		return contracts.LimitReport{}, err
 	}
 	report, err := fetchUsage(ctx, client, baseURL, token)
 	if err != nil {
-		return nil, limitsUnavailable(err)
+		return contracts.LimitReport{}, limitsUnavailable(err)
 	}
+	plan := planName(oauth.SubscriptionType, oauth.RateLimitTier)
 	limits, err := limitsFromReport(report)
-	if err != nil {
-		return nil, limitsUnavailable(err)
+	if errors.Is(err, errUsageUnknown) && plan != "" {
+		return contracts.LimitReport{Plan: plan}, nil
 	}
-	return limits, nil
+	if err != nil {
+		return contracts.LimitReport{}, limitsUnavailable(err)
+	}
+	return contracts.LimitReport{Plan: plan, Limits: limits}, nil
 }
 
 func limitsUnavailable(cause error) error {
