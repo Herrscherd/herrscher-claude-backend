@@ -212,3 +212,63 @@ func TestGatewaySpawnScrubsInheritedLegacyAuthToken(t *testing.T) {
 		}
 	})
 }
+
+func TestOAuthChildLosesTheClaudeVarsThatWouldShadowIt(t *testing.T) {
+	t.Setenv(contracts.EnvAnthropicAPIKey, "leaked-daemon-key")
+	t.Setenv(legacyAnthropicAuthVar, "leaked-daemon-token")
+	t.Setenv(contracts.EnvClaudeConfigDir, "/leaked/config")
+
+	b, err := NewBackend(context.Background(), Config{Kind: "oneshot", Cmd: "sh -c env", Env: map[string]string{oauthEnvName: "oauth-token"}})
+	if err != nil {
+		t.Fatalf("NewBackend: %v", err)
+	}
+	out, err := respondWithin(context.Background(), t, b, contracts.Prompt{Content: "x"}, nil)
+	if err != nil {
+		t.Fatalf("Respond: %v (output %q)", err, out)
+	}
+	for _, name := range oauthShadowedNames() {
+		if strings.Contains(out, name+"=") {
+			t.Fatalf("%s reached the OAuth child, even empty:\n%s", name, out)
+		}
+	}
+	if !strings.Contains(out, oauthEnvName+"=oauth-token") {
+		t.Fatalf("the OAuth token is missing from the child environment:\n%s", out)
+	}
+}
+
+func TestOAuthChildOverlayCannotReinjectTheShadowingVars(t *testing.T) {
+	for _, name := range oauthShadowedNames() {
+		t.Run(name, func(t *testing.T) {
+			b, err := NewBackend(context.Background(), Config{Kind: "oneshot", Cmd: "sh -c env", Env: map[string]string{oauthEnvName: "oauth-token", name: "overlay-value"}})
+			if err != nil {
+				t.Fatalf("NewBackend: %v", err)
+			}
+			out, err := respondWithin(context.Background(), t, b, contracts.Prompt{Content: "x"}, nil)
+			if err != nil {
+				t.Fatalf("Respond: %v (output %q)", err, out)
+			}
+			if strings.Contains(out, name+"=") {
+				t.Fatalf("%s from the session overlay reached the OAuth child:\n%s", name, out)
+			}
+			if !strings.Contains(out, oauthEnvName+"=oauth-token") {
+				t.Fatalf("the OAuth token is missing from the child environment:\n%s", out)
+			}
+		})
+	}
+}
+
+func TestWithoutOAuthTokenTheClaudeVarsPassThrough(t *testing.T) {
+	t.Setenv(contracts.EnvAnthropicAPIKey, "leaked-daemon-key")
+
+	b, err := NewBackend(context.Background(), Config{Kind: "oneshot", Cmd: "sh -c env"})
+	if err != nil {
+		t.Fatalf("NewBackend: %v", err)
+	}
+	out, err := respondWithin(context.Background(), t, b, contracts.Prompt{Content: "x"}, nil)
+	if err != nil {
+		t.Fatalf("Respond: %v (output %q)", err, out)
+	}
+	if !strings.Contains(out, contracts.EnvAnthropicAPIKey+"=leaked-daemon-key") {
+		t.Fatalf("a profile child lost a variable it must keep:\n%s", out)
+	}
+}

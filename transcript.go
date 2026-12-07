@@ -52,11 +52,18 @@ var prunedResultPattern = regexp.MustCompile(strings.Replace(regexp.QuoteMeta(pr
 
 var prunedResultSpan = regexp.MustCompile(`\n?` + prunedResultPattern.String() + `\n?`)
 
+func inheritedConfigDir(env map[string]string) string {
+	if oauthInjected(env) {
+		return ""
+	}
+	return os.Getenv(configDirVar)
+}
+
 func configDir(env map[string]string) (string, error) {
 	if dir := env[configDirVar]; dir != "" {
 		return dir, nil
 	}
-	if dir := os.Getenv(configDirVar); dir != "" {
+	if dir := inheritedConfigDir(env); dir != "" {
 		return dir, nil
 	}
 	home, err := os.UserHomeDir()
