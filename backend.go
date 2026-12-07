@@ -142,12 +142,16 @@ func NewBackend(ctx context.Context, cfg Config) (contracts.Backend, error) {
 			return runOneShot(ctx, cmdStr, env, p)
 		}}, nil
 	default:
-		return newStreamResponder(ctx, withSkillRoot(streamBase(strings.Fields(cfg.Cmd)), cfg.SkillRoot), cfg.Model, cfg.ResumeID, cfg.Dir, cfg.Env), nil
+		return newStreamResponder(ctx, configuredStreamArgv(cfg), cfg.Model, cfg.ResumeID, cfg.Dir, cfg.Env), nil
 	}
 }
 
+func configuredStreamArgv(cfg Config) []string {
+	return withMCPConfig(withSkillRoot(streamBase(strings.Fields(cfg.Cmd)), cfg.SkillRoot), cfg.Env)
+}
+
 func runCmd(ctx context.Context, cmdStr string, env map[string]string, prompt contracts.Prompt) (string, error) {
-	fields := strings.Fields(cmdStr)
+	fields := withMCPConfig(strings.Fields(cmdStr), env)
 	cmd := newGroupCommand(ctx, fields[0], fields[1:]...)
 	cmd.Stdin = strings.NewReader(turnContent(prompt))
 	cmd.Env = spawnEnv(os.Environ(), env)
