@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -67,6 +68,33 @@ func checkGatewayPair(env map[string]string) error {
 
 const legacyAnthropicAuthVar = "ANTHROPIC_AUTH_TOKEN"
 
+func oauthShadowedNames() []string {
+	return []string{contracts.EnvAnthropicAPIKey, legacyAnthropicAuthVar, contracts.EnvClaudeConfigDir}
+}
+
+func oauthInjected(env map[string]string) bool {
+	return strings.TrimSpace(env[oauthEnvName]) != ""
+}
+
+func withoutShadowedVars(base []string) []string {
+	shadowed := oauthShadowedNames()
+	return slices.DeleteFunc(slices.Clone(base), func(entry string) bool {
+		name, _, _ := strings.Cut(entry, "=")
+		return slices.Contains(shadowed, name)
+	})
+}
+
+func withoutShadowedKeys(env map[string]string) map[string]string {
+	shadowed := oauthShadowedNames()
+	kept := make(map[string]string, len(env))
+	for name, value := range env {
+		if !slices.Contains(shadowed, name) {
+			kept[name] = value
+		}
+	}
+	return kept
+}
+
 func withoutApprovalSocket(base []string) []string {
 	prefix := approvalsock.EnvApprovalSocket + "="
 	kept := make([]string, 0, len(base))
@@ -79,6 +107,10 @@ func withoutApprovalSocket(base []string) []string {
 }
 
 func spawnEnv(base []string, env map[string]string) []string {
+	if oauthInjected(env) {
+		base = withoutShadowedVars(base)
+		env = withoutShadowedKeys(env)
+	}
 	merged := contracts.MergeEnv(withoutApprovalSocket(base), env)
 	if env[contracts.EnvAnthropicBaseURL] == "" {
 		return merged
