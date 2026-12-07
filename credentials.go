@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	oauthTokenEnv           = "CLAUDE_CODE_OAUTH_TOKEN"
+	oauthEnvName            = "CLAUDE_CODE_OAUTH_TOKEN"
 	credentialsFileName     = ".credentials.json"
 	nativeConfigDirName     = ".claude"
 	credentialsMaxBodyBytes = 1 << 20
@@ -56,7 +56,7 @@ func accountConfigDir(getenv func(string) string) string {
 }
 
 func readOAuthToken(getenv func(string) string, now time.Time) (string, error) {
-	if token := strings.TrimSpace(getenv(oauthTokenEnv)); token != "" {
+	if token := strings.TrimSpace(getenv(oauthEnvName)); token != "" {
 		return token, nil
 	}
 	dir := accountConfigDir(getenv)

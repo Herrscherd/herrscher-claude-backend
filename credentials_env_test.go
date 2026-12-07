@@ -9,7 +9,7 @@ import (
 
 func TestEnvOAuthTokenIsReadBeforeTheCredentialsFile(t *testing.T) {
 	getenv := func(name string) string {
-		if name == oauthTokenEnv {
+		if name == oauthEnvName {
 			return " " + testOAuthToken + " "
 		}
 		return ""
@@ -27,7 +27,7 @@ func TestEnvOAuthTokenWinsOverAnExpiredCredentialsFile(t *testing.T) {
 	dir := writeCredentials(t, testNow().Add(-time.Hour))
 	getenv := func(name string) string {
 		switch name {
-		case oauthTokenEnv:
+		case oauthEnvName:
 			return testOAuthToken
 		case contracts.EnvClaudeConfigDir:
 			return dir
@@ -47,7 +47,7 @@ func TestBlankOAuthTokenFallsBackToTheCredentialsFile(t *testing.T) {
 	dir := writeCredentials(t, testNow().Add(time.Hour))
 	getenv := func(name string) string {
 		switch name {
-		case oauthTokenEnv:
+		case oauthEnvName:
 			return "   "
 		case contracts.EnvClaudeConfigDir:
 			return dir
