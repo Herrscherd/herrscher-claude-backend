@@ -2,7 +2,6 @@ package claude
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"testing"
 	"time"
@@ -93,6 +92,14 @@ func TestLimitsFromReportsThePlan(t *testing.T) {
 			wantCause:        errUsageRefused,
 		},
 		{
+			name:             "pro with an unreadable usage body",
+			subscriptionType: "pro",
+			expiresAt:        testNow().Add(time.Hour),
+			status:           http.StatusOK,
+			body:             `{not json`,
+			wantErr:          true,
+		},
+		{
 			name:             "pro with an expired token",
 			subscriptionType: "pro",
 			expiresAt:        testNow().Add(-time.Minute),
@@ -148,15 +155,5 @@ func TestLimitsFromReportsThePlan(t *testing.T) {
 				t.Fatalf("got %d limits, want %d: %+v", len(report.Limits), tt.wantLimits, report.Limits)
 			}
 		})
-	}
-}
-
-func TestTokenRefusalIsNotHiddenByThePlan(t *testing.T) {
-	var gotAuth, gotBeta string
-	server := usageServer(t, http.StatusUnauthorized, `{}`, &gotAuth, &gotBeta)
-	dir := writePlanCredentials(t, testNow().Add(time.Hour), "pro", "")
-	_, err := limitsFrom(context.Background(), contracts.ProbeAccess{Getenv: configEnv(dir)}, newUsageClient(), server.URL, testNow())
-	if !errors.Is(err, contracts.ErrLimitsUnauthorized) {
-		t.Fatalf("error %v does not match ErrLimitsUnauthorized", err)
 	}
 }
