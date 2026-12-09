@@ -49,16 +49,23 @@ func (workspacePreparer) PrepareWorkspace(_ context.Context, workspace contracts
 	if workspace.Dir == "" {
 		return ErrWorkspaceDirEmpty
 	}
-	if err := writeMCPConfig(workspace); err != nil {
-		return fmt.Errorf("mcp config: %w", err)
+	if err := os.MkdirAll(workspace.Dir, workspaceDirMode); err != nil {
+		return err
 	}
-	if err := writeSettings(workspace); err != nil {
-		return fmt.Errorf("settings: %w", err)
+	root, err := os.OpenRoot(workspace.Dir)
+	if err != nil {
+		return err
 	}
-	return nil
+	if err := writeMCPConfig(root, workspace); err != nil {
+		return errors.Join(fmt.Errorf("mcp config: %w", err), root.Close())
+	}
+	if err := writeSettings(root, workspace); err != nil {
+		return errors.Join(fmt.Errorf("settings: %w", err), root.Close())
+	}
+	return root.Close()
 }
 
-func writeMCPConfig(workspace contracts.Workspace) error {
+func writeMCPConfig(root *os.Root, workspace contracts.Workspace) error {
 	servers := make(map[string]any, len(workspace.Servers))
 	for _, server := range workspace.Servers {
 		if server.Disabled {
@@ -70,7 +77,7 @@ func writeMCPConfig(workspace contracts.Workspace) error {
 		}
 		servers[server.Name] = entry
 	}
-	return writeJSONFile(filepath.Join(workspace.Dir, mcpConfigFileName), map[string]any{mcpServersKey: servers})
+	return writeJSONFile(root, mcpConfigFileName, map[string]any{mcpServersKey: servers})
 }
 
 func mcpEntry(server contracts.MCPServer) (map[string]any, error) {
@@ -95,8 +102,11 @@ func mcpEntry(server contracts.MCPServer) (map[string]any, error) {
 	}
 }
 
-func writeSettings(workspace contracts.Workspace) error {
-	doc, err := readSettings(workspace.Dir)
+func writeSettings(root *os.Root, workspace contracts.Workspace) error {
+	if len(workspace.Hooks) == 0 {
+		return nil
+	}
+	doc, err := readSettings(root)
 	if err != nil {
 		return err
 	}
@@ -110,30 +120,24 @@ func writeSettings(workspace contracts.Workspace) error {
 		}
 	}
 	doc[hooksKey] = hooks
-	claudeDir := filepath.Join(workspace.Dir, claudeDirName)
-	if err := os.MkdirAll(claudeDir, workspaceDirMode); err != nil {
+	if err := root.MkdirAll(claudeDirName, workspaceDirMode); err != nil {
 		return err
 	}
-	return writeJSONFile(filepath.Join(claudeDir, settingsFileName), doc)
+	return writeJSONFile(root, filepath.Join(claudeDirName, settingsFileName), doc)
 }
 
-func readSettings(dir string) (map[string]any, error) {
-	root, err := os.OpenRoot(dir)
+func readSettings(root *os.Root) (map[string]any, error) {
+	raw, err := root.ReadFile(filepath.Join(claudeDirName, settingsFileName))
+	if errors.Is(err, os.ErrNotExist) {
+		return make(map[string]any), nil
+	}
 	if err != nil {
 		return nil, err
 	}
-	raw, readErr := root.ReadFile(filepath.Join(claudeDirName, settingsFileName))
-	if closeErr := root.Close(); closeErr != nil {
-		return nil, closeErr
-	}
-	if errors.Is(readErr, os.ErrNotExist) {
-		return make(map[string]any), nil
-	}
-	if readErr != nil {
-		return nil, readErr
-	}
 	doc := make(map[string]any)
-	if err := json.Unmarshal(raw, &doc); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(&doc); err != nil {
 		return nil, fmt.Errorf("parse settings: %w", err)
 	}
 	return doc, nil
@@ -219,15 +223,30 @@ func isShellSafe(arg string) bool {
 	return true
 }
 
-func writeJSONFile(path string, value any) error {
+func writeJSONFile(root *os.Root, relative string, value any) error {
 	var buffer bytes.Buffer
 	encoder := json.NewEncoder(&buffer)
 	encoder.SetIndent("", "  ")
+	encoder.SetEscapeHTML(false)
 	if err := encoder.Encode(value); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), workspaceDirMode); err != nil {
+	return writeWorkspaceFile(root, relative, buffer.Bytes())
+}
+
+func writeWorkspaceFile(root *os.Root, relative string, content []byte) error {
+	if err := root.MkdirAll(filepath.Dir(relative), workspaceDirMode); err != nil {
 		return err
 	}
-	return os.WriteFile(path, buffer.Bytes(), workspaceFileMode)
+	file, err := root.OpenFile(relative, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, workspaceFileMode)
+	if err != nil {
+		return err
+	}
+	if _, err := file.Write(content); err != nil {
+		return errors.Join(err, file.Close())
+	}
+	if err := file.Chmod(workspaceFileMode); err != nil {
+		return errors.Join(err, file.Close())
+	}
+	return file.Close()
 }
