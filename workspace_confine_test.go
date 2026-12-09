@@ -3,6 +3,7 @@ package claude
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -151,5 +152,58 @@ func TestWorkspaceKeepsTheNumbersAndMarkupOfTheUsersSettings(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Fatalf("settings lost %s:\n%s", want, got)
 		}
+	}
+}
+
+func TestWorkspaceNeverWritesIntoAnExistingFileOfAnotherMode(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, mcpConfigFileName)
+	mustWrite(t, path, "old", 0o644)
+	reader, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := reader.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+
+	if err = prepareWorkspace(contracts.Workspace{Dir: dir, Servers: oneServer()}); err != nil {
+		t.Fatalf("prepareWorkspace: %v", err)
+	}
+	stale, readErr := io.ReadAll(reader)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if string(stale) != "old" {
+		t.Fatalf("the 0644 file that existed before received %q", stale)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != workspaceFileMode {
+		t.Fatalf("mode = %v, want %v", info.Mode().Perm(), os.FileMode(workspaceFileMode))
+	}
+}
+
+func TestWorkspaceKeepsTheOrderOfTheUsersSettingsKeys(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, claudeDirName, settingsFileName)
+	mustWrite(t, path, `{"zeta":1,"alpha":{"second":2,"first":1},"hooks":{"Stop":[]},"beta":true}`, 0o600)
+
+	if err := prepareWorkspace(contracts.Workspace{Dir: dir, Hooks: oneHook()}); err != nil {
+		t.Fatalf("prepareWorkspace: %v", err)
+	}
+	got := mustRead(t, path)
+	order := []string{`"zeta"`, `"alpha"`, `"second"`, `"first"`, `"hooks"`, `"beta"`}
+	last := -1
+	for _, key := range order {
+		at := strings.Index(got, key)
+		if at <= last {
+			t.Fatalf("key %s is out of the user's order in:\n%s", key, got)
+		}
+		last = at
 	}
 }
