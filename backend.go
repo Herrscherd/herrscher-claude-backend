@@ -147,11 +147,11 @@ func NewBackend(ctx context.Context, cfg Config) (contracts.Backend, error) {
 }
 
 func configuredStreamArgv(cfg Config) []string {
-	return withMCPConfig(withSkillRoot(streamBase(strings.Fields(cfg.Cmd)), cfg.SkillRoot), cfg.Env)
+	return withSkillRoot(streamBase(strings.Fields(cfg.Cmd)), cfg.SkillRoot)
 }
 
 func runCmd(ctx context.Context, cmdStr string, env map[string]string, prompt contracts.Prompt) (string, error) {
-	fields := withMCPConfig(strings.Fields(cmdStr), env)
+	fields := strings.Fields(cmdStr)
 	cmd := newGroupCommand(ctx, fields[0], fields[1:]...)
 	cmd.Stdin = strings.NewReader(turnContent(prompt))
 	cmd.Env = spawnEnv(os.Environ(), env)

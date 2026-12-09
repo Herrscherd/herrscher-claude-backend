@@ -114,7 +114,7 @@ func toolDetail(input json.RawMessage) string {
 	if json.Unmarshal(input, &inputFields) != nil {
 		return ""
 	}
-	for _, k := range []string{"command", "file_path", "path", "pattern", "query", "url", "description", "prompt"} {
+	for _, k := range []string{commandKey, "file_path", "path", "pattern", "query", "url", "description", "prompt"} {
 		if s, ok := inputFields[k].(string); ok && s != "" {
 			return s
 		}
