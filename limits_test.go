@@ -70,7 +70,7 @@ func TestUnreadableCredentialsAreUnavailable(t *testing.T) {
 
 func configEnv(dir string) func(string) string {
 	return func(name string) string {
-		if name == contracts.EnvClaudeConfigDir {
+		if name == envClaudeConfigDir {
 			return dir
 		}
 		return ""

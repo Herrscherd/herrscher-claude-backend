@@ -47,7 +47,7 @@ func probeGetenv(access contracts.ProbeAccess) func(string) string {
 }
 
 func accountConfigDir(getenv func(string) string) string {
-	if dir := strings.TrimSpace(getenv(contracts.EnvClaudeConfigDir)); dir != "" {
+	if dir := strings.TrimSpace(getenv(envClaudeConfigDir)); dir != "" {
 		return dir
 	}
 	home := strings.TrimSpace(getenv("HOME"))

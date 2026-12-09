@@ -14,7 +14,7 @@ func envWithToken(token, dir string) func(string) string {
 		switch name {
 		case oauthEnvName:
 			return token
-		case contracts.EnvClaudeConfigDir:
+		case envClaudeConfigDir:
 			return dir
 		}
 		return ""

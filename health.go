@@ -33,9 +33,9 @@ func probeEnvNames() []string {
 	return []string{
 		"HOME",
 		"PATH",
-		contracts.EnvClaudeConfigDir,
-		contracts.EnvAnthropicAPIKey,
-		contracts.EnvAnthropicBaseURL,
+		envClaudeConfigDir,
+		envAnthropicKey,
+		envAnthropicBaseURL,
 		legacyAnthropicAuthVar,
 		oauthEnvName,
 	}
