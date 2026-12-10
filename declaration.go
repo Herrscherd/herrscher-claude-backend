@@ -3,17 +3,17 @@ package claude
 import contracts "github.com/Herrscherd/herrscher-contracts"
 
 const (
-	envClaudeConfigDir  = "CLAUDE_CONFIG_DIR"
-	envAnthropicKey     = "ANTHROPIC_API_KEY"
-	envAnthropicBaseURL = "ANTHROPIC_BASE_URL"
-	envAnthropicModel   = "ANTHROPIC_MODEL"
-	envMCPConfig        = "HERRSCHER_MCP_CONFIG"
-	envOAuthToken       = "CLAUDE_CODE_OAUTH_TOKEN"
-	oauthTokenVaultName = "claude-oauth."
-	anthropicProvider   = "anthropic"
-	usageName           = "Claude"
-	usageGlyph          = "✳"
-	usageTone           = 0xe08a6a
+	envClaudeConfigDir     = "CLAUDE_CONFIG_DIR"
+	envAnthropicKey        = "ANTHROPIC_API_KEY"
+	envAnthropicBaseURL    = "ANTHROPIC_BASE_URL"
+	envAnthropicModel      = "ANTHROPIC_MODEL"
+	envMCPConfig           = "HERRSCHER_MCP_CONFIG"
+	envClaudeCodeOAuth     = "CLAUDE_CODE_OAUTH_TOKEN"
+	claudeOAuthVaultPrefix = "claude-oauth."
+	anthropicProvider      = "anthropic"
+	usageName              = "Claude"
+	usageGlyph             = "✳"
+	usageTone              = 0xe08a6a
 )
 
 func backendDeclaration() *contracts.BackendDeclaration {
@@ -37,8 +37,8 @@ func backendDeclaration() *contracts.BackendDeclaration {
 			Markers: []string{usageLimitReached},
 		},
 		Token: contracts.TokenDeclaration{
-			Env:          envOAuthToken,
-			VaultPrefix:  oauthTokenVaultName,
+			Env:          envClaudeCodeOAuth,
+			VaultPrefix:  claudeOAuthVaultPrefix,
 			SetupCommand: []string{backendKind, "setup-token"},
 		},
 		Usage: contracts.UsageDeclaration{

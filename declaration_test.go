@@ -62,8 +62,8 @@ func TestDeclarationRecognisesTheUsageLimitPhrase(t *testing.T) {
 
 func TestDeclarationHoldsTheOAuthTokenInTheVault(t *testing.T) {
 	token := backendDeclaration().Token
-	if token.Env != envOAuthToken || token.VaultPrefix != oauthTokenVaultName {
-		t.Fatalf("token = %+v, want %s under %s", token, envOAuthToken, oauthTokenVaultName)
+	if token.Env != envClaudeCodeOAuth || token.VaultPrefix != claudeOAuthVaultPrefix {
+		t.Fatalf("token = %+v, want %s under %s", token, envClaudeCodeOAuth, claudeOAuthVaultPrefix)
 	}
 	if want := []string{backendKind, "setup-token"}; !slices.Equal(token.SetupCommand, want) {
 		t.Fatalf("setup command = %q, want %q", token.SetupCommand, want)
