@@ -50,5 +50,12 @@ func backendDeclaration() *contracts.BackendDeclaration {
 		LoginStatus: loginStatus{},
 		Workspace:   workspacePreparer{},
 		Transcripts: transcriptFormat{},
+		Owned: contracts.OwnedPaths{Worktree: []string{
+			mcpConfigFileName,
+			".claude/" + settingsFileName,
+			".claude/" + localSettingsFileName,
+			".claude/" + instructionsFileName,
+			".claude/" + userNotesFileName,
+		}},
 	}
 }

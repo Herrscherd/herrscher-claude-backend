@@ -125,13 +125,13 @@ func TestWorkspaceRefusesAnEventThatIsNotAListOfGroups(t *testing.T) {
 	}
 }
 
-func TestWorkspaceLeavesSettingsUntouchedWithoutHooks(t *testing.T) {
+func TestWorkspaceLeavesSettingsUntouchedWithoutAnyManagedValue(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, claudeDirName, settingsFileName)
 	const original = `{"theme":"dark","limit":9007199254740993}`
 	mustWrite(t, path, original, 0o600)
 
-	if err := prepareWorkspace(contracts.Workspace{Dir: dir, Servers: oneServer()}); err != nil {
+	if err := prepareWorkspace(contracts.Workspace{Dir: dir}); err != nil {
 		t.Fatalf("prepareWorkspace: %v", err)
 	}
 	if got := mustRead(t, path); got != original {

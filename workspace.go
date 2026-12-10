@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -18,7 +19,12 @@ const (
 	mcpConfigFileName      = ".mcp.json"
 	claudeDirName          = ".claude"
 	settingsFileName       = "settings.json"
+	localSettingsFileName  = "settings.local.json"
+	instructionsFileName   = "CLAUDE.md"
+	userNotesFileName      = "USER.md"
+	userNotesImport        = "@" + userNotesFileName
 	mcpServersKey          = "mcpServers"
+	managedServersKey      = "enabledMcpjsonServers"
 	hooksKey               = "hooks"
 	typeKey                = "type"
 	commandKey             = "command"
@@ -26,6 +32,7 @@ const (
 	hookMatchAll           = "*"
 	stdioTransportName     = "stdio"
 	httpTransportName      = "http"
+	selfToolsServer        = "herrscher"
 	workspaceFileMode      = 0o600
 	workspaceDirMode       = 0o700
 	workspaceStagingSuffix = ".staging"
@@ -44,10 +51,13 @@ var (
 	ErrSettingsHooksShape = errors.New("claude settings hooks must be an object of event lists")
 	// ErrSettingsEventListing reports a settings hook event whose value is not a list of groups.
 	ErrSettingsEventListing = errors.New("claude settings event must be a list of hook groups")
-	errSettingsKey          = errors.New("claude settings object key is not a string")
-	errSettingsDelim        = errors.New("claude settings is not a JSON object")
+	// ErrSettingsEnabledList reports a settings file whose enabled MCP servers value is not a list of names.
+	ErrSettingsEnabledList = errors.New("claude settings enabled MCP servers must be a list of names")
 	// ErrWorkspacePath reports a workspace file that is not a regular file, such as a link or a folder.
-	ErrWorkspacePath = errors.New("workspace file is not a regular file")
+	ErrWorkspacePath    = errors.New("workspace file is not a regular file")
+	errSettingsKey      = errors.New("claude settings object key is not a string")
+	errSettingsDelim    = errors.New("claude settings is not a JSON object")
+	errSettingsConflict = errors.New("claude settings already sets a key to a value the settings model does not")
 )
 
 type workspacePreparer struct{}
@@ -63,85 +73,80 @@ func (workspacePreparer) PrepareWorkspace(_ context.Context, workspace contracts
 	if err != nil {
 		return err
 	}
-	if err := writeMCPConfig(root, workspace); err != nil {
-		return errors.Join(fmt.Errorf("mcp config: %w", err), root.Close())
-	}
-	if err := writeSettings(root, workspace); err != nil {
-		return errors.Join(fmt.Errorf("settings: %w", err), root.Close())
+	if err := writeWorkspaceFiles(root, workspace); err != nil {
+		return errors.Join(err, root.Close())
 	}
 	return root.Close()
 }
 
+func writeWorkspaceFiles(root *os.Root, workspace contracts.Workspace) error {
+	if err := writeMCPConfig(root, workspace); err != nil {
+		return fmt.Errorf("mcp config: %w", err)
+	}
+	if err := writeSettings(root, workspace); err != nil {
+		return fmt.Errorf("settings: %w", err)
+	}
+	if err := writeLocalSettings(root, workspace); err != nil {
+		return fmt.Errorf("local settings: %w", err)
+	}
+	if err := writeInstructions(root, workspace.Instructions); err != nil {
+		return fmt.Errorf("instructions: %w", err)
+	}
+	return nil
+}
+
+type mcpDocument struct {
+	MCPServers map[string]mcpEntry `json:"mcpServers"`
+}
+
+type mcpEntry struct {
+	Type    string            `json:"type,omitempty"`
+	URL     string            `json:"url,omitempty"`
+	Command string            `json:"command,omitempty"`
+	Args    []string          `json:"args,omitempty"`
+	Env     map[string]string `json:"env,omitempty"`
+	Headers map[string]string `json:"headers,omitempty"`
+}
+
 func writeMCPConfig(root *os.Root, workspace contracts.Workspace) error {
-	servers := make(map[string]any, len(workspace.Servers))
+	servers := make(map[string]mcpEntry, len(workspace.Servers))
 	for _, server := range workspace.Servers {
 		if server.Disabled {
 			continue
 		}
-		entry, err := mcpEntry(server)
+		entry, err := mcpEntryOf(server)
 		if err != nil {
 			return err
 		}
 		servers[server.Name] = entry
 	}
-	return writeJSONFile(root, mcpConfigFileName, map[string]any{mcpServersKey: servers})
+	return writeJSONFile(root, mcpConfigFileName, mcpDocument{MCPServers: servers})
 }
 
-func mcpEntry(server contracts.MCPServer) (map[string]any, error) {
+func mcpEntryOf(server contracts.MCPServer) (mcpEntry, error) {
 	switch {
-	case server.URL != "":
-		entry := map[string]any{typeKey: httpTransportName, "url": server.URL}
-		if len(server.Headers) > 0 {
-			entry["headers"] = server.Headers
-		}
-		return entry, nil
 	case server.Command != "":
-		entry := map[string]any{typeKey: stdioTransportName, commandKey: server.Command}
-		if len(server.Args) > 0 {
-			entry["args"] = server.Args
-		}
-		if len(server.Env) > 0 {
-			entry["env"] = server.Env
-		}
-		return entry, nil
+		return mcpEntry{Type: stdioTransportName, Command: server.Command, Args: server.Args, Env: server.Env}, nil
+	case server.URL != "":
+		return mcpEntry{Type: httpTransportName, URL: server.URL, Env: server.Env, Headers: server.Headers}, nil
 	default:
-		return nil, fmt.Errorf("%w: %s", ErrWorkspaceServer, server.Name)
+		return mcpEntry{}, fmt.Errorf("%w: %s", ErrWorkspaceServer, server.Name)
 	}
 }
 
-func writeSettings(root *os.Root, workspace contracts.Workspace) error {
-	if len(workspace.Hooks) == 0 {
-		return nil
-	}
-	settings, err := readSettings(root)
-	if err != nil {
-		return err
-	}
-	hooks, err := settingsHooks(settings)
-	if err != nil {
-		return err
-	}
-	for _, hook := range workspace.Hooks {
-		if hooks, err = appendHookGroup(hooks, hook); err != nil {
-			return err
+func enabledServerNames(servers []contracts.MCPServer) []string {
+	names := make([]string, 0, len(servers))
+	for _, server := range servers {
+		if !server.Disabled {
+			names = append(names, server.Name)
 		}
 	}
-	encodedHooks, err := encodeObject(hooks)
-	if err != nil {
-		return err
-	}
-	compact, err := encodeObject(settings.with(hooksKey, encodedHooks))
-	if err != nil {
-		return err
-	}
-	var indented bytes.Buffer
-	if err := json.Indent(&indented, compact, "", "  "); err != nil {
-		return err
-	}
-	if err := root.MkdirAll(claudeDirName, workspaceDirMode); err != nil {
-		return err
-	}
-	return writeWorkspaceFile(root, filepath.Join(claudeDirName, settingsFileName), append(indented.Bytes(), '\n'))
+	slices.Sort(names)
+	return names
+}
+
+func hasEnabledServer(servers []contracts.MCPServer, name string) bool {
+	return slices.Contains(enabledServerNames(servers), name)
 }
 
 type member struct {
@@ -168,21 +173,6 @@ func (o object) with(key string, value json.RawMessage) object {
 		}
 	}
 	return append(o, member{key: key, value: value})
-}
-
-func readSettings(root *os.Root) (object, error) {
-	raw, err := root.ReadFile(filepath.Join(claudeDirName, settingsFileName))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	settings, err := parseObject(raw)
-	if err != nil {
-		return nil, fmt.Errorf("parse settings: %w", err)
-	}
-	return settings, nil
 }
 
 func parseObject(raw []byte) (object, error) {
@@ -224,79 +214,31 @@ func expectDelim(decoder *json.Decoder, want json.Delim) error {
 	return nil
 }
 
-func settingsHooks(settings object) (object, error) {
-	raw, present := settings.value(hooksKey)
-	if !present || isJSONNull(raw) {
+func readObjectFile(root *os.Root, relative string) (object, error) {
+	raw, err := root.ReadFile(relative)
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
-	hooks, err := parseObject(raw)
-	if err != nil {
-		return nil, ErrSettingsHooksShape
-	}
-	return hooks, nil
-}
-
-func appendHookGroup(hooks object, hook contracts.Hook) (object, error) {
-	if hook.Event == "" || len(hook.Command) == 0 {
-		return nil, ErrWorkspaceHook
-	}
-	group := hookGroup(hook.Command)
-	existing, err := eventGroups(hooks, hook.Event)
 	if err != nil {
 		return nil, err
 	}
-	for _, have := range existing {
-		if sameGroup(have, group) {
-			return hooks, nil
-		}
-	}
-	encodedGroup, err := marshalCompact(group)
+	settings, err := parseObject(raw)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("parse %s: %w", relative, err)
 	}
-	encodedGroups, err := marshalCompact(append(existing, encodedGroup))
+	return settings, nil
+}
+
+func writeObjectFile(root *os.Root, relative string, settings object) error {
+	compact, err := encodeObject(settings)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return hooks.with(hook.Event, encodedGroups), nil
-}
-
-func sameGroup(have json.RawMessage, group map[string]any) bool {
-	var left any
-	decoder := json.NewDecoder(bytes.NewReader(have))
-	decoder.UseNumber()
-	if err := decoder.Decode(&left); err != nil {
-		return false
+	var indented bytes.Buffer
+	if err := json.Indent(&indented, compact, "", "  "); err != nil {
+		return err
 	}
-	leftRaw, leftErr := marshalCompact(left)
-	rightRaw, rightErr := marshalCompact(group)
-	return leftErr == nil && rightErr == nil && bytes.Equal(leftRaw, rightRaw)
-}
-
-func eventGroups(hooks object, event string) ([]json.RawMessage, error) {
-	raw, present := hooks.value(event)
-	if !present || isJSONNull(raw) {
-		return nil, nil
-	}
-	var groups []json.RawMessage
-	if err := json.Unmarshal(raw, &groups); err != nil {
-		return nil, fmt.Errorf("%w: %s", ErrSettingsEventListing, event)
-	}
-	return groups, nil
-}
-
-func isJSONNull(raw json.RawMessage) bool {
-	return string(bytes.TrimSpace(raw)) == jsonNull
-}
-
-func marshalCompact(value any) (json.RawMessage, error) {
-	var buffer bytes.Buffer
-	encoder := json.NewEncoder(&buffer)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(value); err != nil {
-		return nil, err
-	}
-	return json.RawMessage(bytes.TrimSuffix(buffer.Bytes(), []byte("\n"))), nil
+	return writeWorkspaceFile(root, relative, append(indented.Bytes(), '\n'))
 }
 
 func encodeObject(members object) (json.RawMessage, error) {
@@ -315,36 +257,14 @@ func encodeObject(members object) (json.RawMessage, error) {
 	return bytes.Join(parts, nil), nil
 }
 
-func hookGroup(command []string) map[string]any {
-	handler := map[string]any{typeKey: hookCommandKind, commandKey: shellJoin(command)}
-	return map[string]any{"matcher": hookMatchAll, hooksKey: []any{handler}}
-}
-
-func shellJoin(argv []string) string {
-	words := make([]string, 0, len(argv))
-	for _, arg := range argv {
-		words = append(words, shellWord(arg))
+func marshalCompact(value any) (json.RawMessage, error) {
+	var buffer bytes.Buffer
+	encoder := json.NewEncoder(&buffer)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(value); err != nil {
+		return nil, err
 	}
-	return strings.Join(words, " ")
-}
-
-func shellWord(arg string) string {
-	if isShellSafe(arg) {
-		return arg
-	}
-	return "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
-}
-
-func isShellSafe(arg string) bool {
-	if arg == "" {
-		return false
-	}
-	for index := range len(arg) {
-		if !strings.ContainsRune(shellSafeCharacters, rune(arg[index])) {
-			return false
-		}
-	}
-	return true
+	return json.RawMessage(bytes.TrimSuffix(buffer.Bytes(), []byte("\n"))), nil
 }
 
 func writeJSONFile(root *os.Root, relative string, value any) error {
@@ -398,4 +318,31 @@ func writeStagedFile(root *os.Root, staged string, content []byte) error {
 		return errors.Join(err, file.Close())
 	}
 	return file.Close()
+}
+
+func shellJoin(argv []string) string {
+	words := make([]string, 0, len(argv))
+	for _, arg := range argv {
+		words = append(words, shellWord(arg))
+	}
+	return strings.Join(words, " ")
+}
+
+func shellWord(arg string) string {
+	if isShellSafe(arg) {
+		return arg
+	}
+	return "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
+}
+
+func isShellSafe(arg string) bool {
+	if arg == "" {
+		return false
+	}
+	for index := range len(arg) {
+		if !strings.ContainsRune(shellSafeCharacters, rune(arg[index])) {
+			return false
+		}
+	}
+	return true
 }
