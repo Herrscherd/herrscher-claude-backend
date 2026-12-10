@@ -111,7 +111,7 @@ type mcpEntry struct {
 func writeMCPConfig(root *os.Root, workspace contracts.Workspace) error {
 	servers := make(map[string]mcpEntry, len(workspace.Servers))
 	for _, server := range workspace.Servers {
-		if server.Disabled {
+		if server.Disabled || server.OAuth {
 			continue
 		}
 		entry, err := mcpEntryOf(server)

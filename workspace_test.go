@@ -182,3 +182,24 @@ func TestShellWordQuotesOnlyWordsOutsideTheSafeSet(t *testing.T) {
 		}
 	}
 }
+
+func TestPreparedMCPConfigLeavesOutAServerTheSessionConfigurationCarries(t *testing.T) {
+	dir := t.TempDir()
+	err := workspacePreparer{}.PrepareWorkspace(context.Background(), contracts.Workspace{
+		Dir: dir,
+		Servers: []contracts.MCPServer{
+			{Name: "remote", Command: "/opt/herrscher", Args: []string{"mcp", "relay", "remote", "https://mcp.example/v1"}, OAuth: true},
+			{Name: "files", Command: "files-mcp"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("PrepareWorkspace: %v", err)
+	}
+	servers := objectOf(t, readJSONObject(t, filepath.Join(dir, ".mcp.json"))["mcpServers"])
+	if _, twice := servers["remote"]; twice {
+		t.Fatalf("the OAuth server is in the workspace file and in the session file: %v", servers)
+	}
+	if _, kept := servers["files"]; !kept {
+		t.Fatalf("servers = %v, want the server that carries no session configuration", servers)
+	}
+}
