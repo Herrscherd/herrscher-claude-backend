@@ -30,6 +30,14 @@ func withSkillRoot(base []string, root string) []string {
 	return append(append([]string{}, base...), "--add-dir", root)
 }
 
+func withMCPConfig(base []string, env map[string]string) []string {
+	path := env[envMCPConfig]
+	if path == "" {
+		return base
+	}
+	return append(append([]string{}, base...), "--mcp-config", path)
+}
+
 func withAttachments(text string, paths []string) string {
 	if len(paths) == 0 {
 		return text

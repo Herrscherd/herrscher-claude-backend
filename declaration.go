@@ -6,6 +6,7 @@ const (
 	envClaudeConfigDir  = "CLAUDE_CONFIG_DIR"
 	envAnthropicKey     = "ANTHROPIC_API_KEY"
 	envAnthropicBaseURL = "ANTHROPIC_BASE_URL"
+	envMCPConfig        = "HERRSCHER_MCP_CONFIG"
 )
 
 func backendDeclaration() *contracts.BackendDeclaration {
