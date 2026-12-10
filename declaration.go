@@ -3,10 +3,17 @@ package claude
 import contracts "github.com/Herrscherd/herrscher-contracts"
 
 const (
-	envClaudeConfigDir  = "CLAUDE_CONFIG_DIR"
-	envAnthropicKey     = "ANTHROPIC_API_KEY"
-	envAnthropicBaseURL = "ANTHROPIC_BASE_URL"
-	envMCPConfig        = "HERRSCHER_MCP_CONFIG"
+	envClaudeConfigDir     = "CLAUDE_CONFIG_DIR"
+	envAnthropicKey        = "ANTHROPIC_API_KEY"
+	envAnthropicBaseURL    = "ANTHROPIC_BASE_URL"
+	envAnthropicModel      = "ANTHROPIC_MODEL"
+	envMCPConfig           = "HERRSCHER_MCP_CONFIG"
+	envClaudeCodeOAuth     = "CLAUDE_CODE_OAUTH_TOKEN"
+	claudeOAuthVaultPrefix = "claude-oauth."
+	anthropicProvider      = "anthropic"
+	usageName              = "Claude"
+	usageGlyph             = "✳"
+	usageTone              = 0xe08a6a
 )
 
 func backendDeclaration() *contracts.BackendDeclaration {
@@ -23,9 +30,40 @@ func backendDeclaration() *contracts.BackendDeclaration {
 		Gateway: contracts.GatewayEnv{
 			BaseURLEnv: envAnthropicBaseURL,
 			TokenEnv:   envAnthropicKey,
+			ModelEnv:   envAnthropicModel,
+			Provider:   anthropicProvider,
 		},
 		Quota: contracts.QuotaDeclaration{
 			Markers: []string{usageLimitReached},
 		},
+		Token: contracts.TokenDeclaration{
+			Env:          envClaudeCodeOAuth,
+			VaultPrefix:  claudeOAuthVaultPrefix,
+			SetupCommand: []string{backendKind, "setup-token"},
+		},
+		Usage: contracts.UsageDeclaration{
+			Name:  usageName,
+			Glyph: usageGlyph,
+			Tone:  usageTone,
+		},
+		Resumable:     true,
+		LoginStatus:   loginStatus{},
+		Workspace:     workspacePreparer{},
+		Transcripts:   transcriptFormat{},
+		SessionMCPEnv: envMCPConfig,
+		Owned:         ownedPaths(),
+	}
+}
+
+func ownedPaths() contracts.OwnedPaths {
+	instructions := []string{claudeDirName + "/" + instructionsFileName, claudeDirName + "/" + userNotesFileName}
+	return contracts.OwnedPaths{
+		Worktree: append([]string{mcpConfigFileName, settingsRelative, localSettingsRelative}, instructions...),
+		Merged: []contracts.MergedFile{
+			{Path: settingsRelative, Lists: []string{"permissions.allow", hooksKey}},
+			{Path: localSettingsRelative, Lists: []string{managedServersKey, hooksKey}},
+		},
+		Overwritten: instructions,
+		IgnoredDirs: []string{claudeDirName},
 	}
 }

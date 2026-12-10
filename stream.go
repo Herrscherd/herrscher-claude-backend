@@ -80,7 +80,7 @@ func turnContent(prompt contracts.Prompt) string {
 
 func userLine(text string) ([]byte, error) {
 	msg := map[string]any{
-		"type": wireUser,
+		typeKey: wireUser,
 		"message": map[string]any{
 			"role":    wireUser,
 			"content": text,
