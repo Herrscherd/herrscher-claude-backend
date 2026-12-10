@@ -47,6 +47,7 @@ func backendDeclaration() *contracts.BackendDeclaration {
 			Tone:  usageTone,
 		},
 		Resumable:   true,
+		LoginStatus: loginStatus{},
 		Workspace:   workspacePreparer{},
 		Transcripts: transcriptFormat{},
 	}
