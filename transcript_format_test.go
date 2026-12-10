@@ -31,10 +31,18 @@ func TestTranscriptLineEmitsItsTokensWithSessionModelAndFastFlag(t *testing.T) {
 	}
 }
 
-func TestTranscriptLineCountsARepeatedMessageOnce(t *testing.T) {
+func TestTranscriptLineKeysARepeatedMessageSoTheHostCountsItOnce(t *testing.T) {
 	events := readEvents(transcriptFormat{}.NewReader(""), assistantLine, assistantLine)
-	if len(events) != 1 {
-		t.Fatalf("events = %d for a repeated message and request, want 1", len(events))
+	if len(events) != 2 || events[0].DedupeKey == "" || events[0].DedupeKey != events[1].DedupeKey {
+		t.Fatalf("events = %+v, want two events under one dedupe key", events)
+	}
+}
+
+func TestTranscriptLineLeavesAnUnidentifiedCallUnkeyed(t *testing.T) {
+	unidentified := `{"type":"assistant","timestamp":"2026-12-09T10:00:00Z","sessionId":"s1","message":{"model":"claude-alpha","usage":{"input_tokens":1}}}`
+	events := readEvents(transcriptFormat{}.NewReader(""), unidentified)
+	if len(events) != 1 || events[0].DedupeKey != "" {
+		t.Fatalf("events = %+v, want one event with no dedupe key", events)
 	}
 }
 
@@ -49,11 +57,14 @@ func TestTranscriptLineIgnoresSyntheticModelsAndNonAssistantLines(t *testing.T) 
 func TestTranscriptLineEmitsAnAdvisorIterationOnItsOwnModel(t *testing.T) {
 	advisor := `{"type":"assistant","timestamp":"2026-12-09T10:00:00Z","sessionId":"s1","requestId":"r9","message":{"id":"m9","model":"claude-alpha","usage":{"input_tokens":4,"iterations":[{"type":"advisor_message","model":"claude-beta","input_tokens":7,"output_tokens":2}]}}}`
 	events := readEvents(transcriptFormat{}.NewReader(""), advisor, advisor)
-	if len(events) != 2 {
-		t.Fatalf("events = %d, want the main call and one advisor call, once each", len(events))
+	if len(events) != 4 {
+		t.Fatalf("events = %d, want the main call and one advisor call for each line", len(events))
 	}
 	if events[1].Model != "claude-beta" || events[1].In != 7 {
 		t.Fatalf("advisor event = %+v, want model claude-beta with 7 input tokens", events[1])
+	}
+	if events[1].DedupeKey == events[0].DedupeKey || events[1].DedupeKey != events[3].DedupeKey {
+		t.Fatalf("advisor keys = %q and %q, want its own key shared by both lines", events[1].DedupeKey, events[3].DedupeKey)
 	}
 }
 

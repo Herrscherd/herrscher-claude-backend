@@ -30,12 +30,10 @@ func (transcriptFormat) Dir(profileDir string) (string, bool) {
 }
 
 func (transcriptFormat) NewReader(string) contracts.TranscriptReader {
-	return &transcriptReader{seen: make(map[string]struct{})}
+	return transcriptReader{}
 }
 
-type transcriptReader struct {
-	seen map[string]struct{}
-}
+type transcriptReader struct{}
 
 type claudeLine struct {
 	Type      string        `json:"type"`
@@ -78,7 +76,7 @@ type claudeIteration struct {
 	CacheCreation claudeCacheTiers `json:"cache_creation"`
 }
 
-func (r *transcriptReader) Line(line []byte, emit func(contracts.TokenEvent)) {
+func (r transcriptReader) Line(line []byte, emit func(contracts.TokenEvent)) {
 	if !bytes.Contains(line, []byte(claudeAssistantMark)) || !bytes.Contains(line, []byte(claudeUsageMark)) {
 		return
 	}
@@ -93,22 +91,21 @@ func (r *transcriptReader) Line(line []byte, emit func(contracts.TokenEvent)) {
 	usage := parsed.Message.Usage
 	dedupe := parsed.Message.ID + ":" + parsed.RequestID
 	keyed := parsed.Message.ID != "" || parsed.RequestID != ""
-	if !keyed || r.first(dedupe) {
-		emit(claudeEvent(parsed, model, usage.Speed == claudeFastSpeed, usage.claudeTokens, usage.CacheCreation))
-	}
+	event := claudeEvent(parsed, model, usage.Speed == claudeFastSpeed, usage.claudeTokens, usage.CacheCreation)
+	event.DedupeKey = dedupeKey(keyed, dedupe)
+	emit(event)
 	r.advisors(parsed, usage, dedupe, keyed, emit)
 }
 
-func (r *transcriptReader) advisors(parsed claudeLine, usage *claudeUsage, dedupe string, keyed bool, emit func(contracts.TokenEvent)) {
+func (r transcriptReader) advisors(parsed claudeLine, usage *claudeUsage, dedupe string, keyed bool, emit func(contracts.TokenEvent)) {
 	fast := usage.Speed == claudeFastSpeed
 	for index, iteration := range usage.Iterations {
 		if iteration.Type != claudeAdvisorType || !priceableModel(iteration.Model) {
 			continue
 		}
-		if keyed && !r.first(dedupe+claudeAdvisorSuffix+strconv.Itoa(index)) {
-			continue
-		}
-		emit(claudeEvent(parsed, iteration.Model, fast, iteration.claudeTokens, iteration.CacheCreation))
+		event := claudeEvent(parsed, iteration.Model, fast, iteration.claudeTokens, iteration.CacheCreation)
+		event.DedupeKey = dedupeKey(keyed, dedupe+claudeAdvisorSuffix+strconv.Itoa(index))
+		emit(event)
 	}
 }
 
@@ -126,12 +123,11 @@ func claudeEvent(line claudeLine, model string, fast bool, tokens claudeTokens, 
 	}
 }
 
-func (r *transcriptReader) first(key string) bool {
-	if _, seen := r.seen[key]; seen {
-		return false
+func dedupeKey(keyed bool, key string) string {
+	if !keyed {
+		return ""
 	}
-	r.seen[key] = struct{}{}
-	return true
+	return key
 }
 
 func priceableModel(model string) bool {
