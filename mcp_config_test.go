@@ -38,3 +38,15 @@ func TestWithMCPConfigDoesNotAliasTheBaseArgv(t *testing.T) {
 		t.Fatalf("base argv changed to %q", base)
 	}
 }
+
+func TestTheDeclaredSessionMCPVariableIsTheOneTheCommandLoads(t *testing.T) {
+	variable := backendDeclaration().SessionMCPEnv
+	if variable == "" {
+		t.Fatal("SessionMCPEnv is empty, want the variable that carries the session MCP config")
+	}
+	fields := withMCPConfig([]string{"claude", "-p"}, map[string]string{variable: "/state/mcp.json"})
+	want := []string{"claude", "-p", "--mcp-config", "/state/mcp.json"}
+	if !slices.Equal(fields, want) {
+		t.Fatalf("argv = %v, want %v", fields, want)
+	}
+}
