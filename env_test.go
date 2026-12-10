@@ -120,15 +120,15 @@ func TestHalfGatewayPairRefusesToSpawn(t *testing.T) {
 		env  map[string]string
 	}{
 		{"token absent", map[string]string{
-			contracts.EnvAnthropicBaseURL: "https://gw.example",
+			envAnthropicBaseURL: "https://gw.example",
 		}},
 		{"token empty", map[string]string{
-			contracts.EnvAnthropicBaseURL: "https://gw.example",
-			contracts.EnvAnthropicAPIKey:  "",
+			envAnthropicBaseURL: "https://gw.example",
+			envAnthropicKey:     "",
 		}},
 		{"token whitespace", map[string]string{
-			contracts.EnvAnthropicBaseURL: "https://gw.example",
-			contracts.EnvAnthropicAPIKey:  "  \t ",
+			envAnthropicBaseURL: "https://gw.example",
+			envAnthropicKey:     "  \t ",
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -148,15 +148,15 @@ func assertPairRefused(t *testing.T, kind string, env map[string]string) {
 	if !errors.Is(err, ErrGatewayPairIncomplete) {
 		t.Errorf("kind %q: error is not the pair sentinel: %v", kind, err)
 	}
-	if !strings.Contains(err.Error(), contracts.EnvAnthropicAPIKey) {
+	if !strings.Contains(err.Error(), envAnthropicKey) {
 		t.Errorf("kind %q: error does not name the missing token: %v", kind, err)
 	}
 }
 
 func TestCompleteGatewayPairIsAccepted(t *testing.T) {
 	if _, err := NewBackend(context.Background(), Config{Kind: "oneshot", Cmd: "sh -c env", Env: map[string]string{
-		contracts.EnvAnthropicBaseURL: "https://gw.example",
-		contracts.EnvAnthropicAPIKey:  "sk-token",
+		envAnthropicBaseURL: "https://gw.example",
+		envAnthropicKey:     "sk-token",
 	}}); err != nil {
 		t.Fatalf("a complete credential pair was refused: %v", err)
 	}
@@ -167,7 +167,7 @@ func TestNativeEnvIsAccepted(t *testing.T) {
 		t.Fatalf("the native route (no injection) was refused: %v", err)
 	}
 	if _, err := NewBackend(context.Background(), Config{Kind: "oneshot", Cmd: "sh -c env", Env: map[string]string{
-		contracts.EnvAnthropicAPIKey: "sk-token",
+		envAnthropicKey: "sk-token",
 	}}); err != nil {
 		t.Fatalf("a lone token (nothing redirected) was refused: %v", err)
 	}
@@ -178,8 +178,8 @@ func TestGatewaySpawnScrubsInheritedLegacyAuthToken(t *testing.T) {
 		t.Setenv(legacyAnthropicAuthVar, "leaked-daemon-token")
 
 		b, err := NewBackend(context.Background(), Config{Kind: "oneshot", Cmd: "sh -c env", Env: map[string]string{
-			contracts.EnvAnthropicBaseURL: "https://gw.example",
-			contracts.EnvAnthropicAPIKey:  "sk-token",
+			envAnthropicBaseURL: "https://gw.example",
+			envAnthropicKey:     "sk-token",
 		}})
 		if err != nil {
 			t.Fatalf("NewBackend: %v", err)
@@ -191,7 +191,7 @@ func TestGatewaySpawnScrubsInheritedLegacyAuthToken(t *testing.T) {
 		if strings.Contains(out, legacyAnthropicAuthVar+"=") {
 			t.Fatalf("the daemon's own %s leaked into the gateway-routed child:\n%s", legacyAnthropicAuthVar, out)
 		}
-		if !strings.Contains(out, contracts.EnvAnthropicAPIKey+"=sk-token") {
+		if !strings.Contains(out, envAnthropicKey+"=sk-token") {
 			t.Fatalf("the gateway credential itself is missing from the child environment:\n%s", out)
 		}
 	})
@@ -214,9 +214,9 @@ func TestGatewaySpawnScrubsInheritedLegacyAuthToken(t *testing.T) {
 }
 
 func TestOAuthChildLosesTheClaudeVarsThatWouldShadowIt(t *testing.T) {
-	t.Setenv(contracts.EnvAnthropicAPIKey, "leaked-daemon-key")
+	t.Setenv(envAnthropicKey, "leaked-daemon-key")
 	t.Setenv(legacyAnthropicAuthVar, "leaked-daemon-token")
-	t.Setenv(contracts.EnvClaudeConfigDir, "/leaked/config")
+	t.Setenv(envClaudeConfigDir, "/leaked/config")
 
 	b, err := NewBackend(context.Background(), Config{Kind: "oneshot", Cmd: "sh -c env", Env: map[string]string{oauthEnvName: "oauth-token"}})
 	if err != nil {
@@ -258,7 +258,7 @@ func TestOAuthChildOverlayCannotReinjectTheShadowingVars(t *testing.T) {
 }
 
 func TestWithoutOAuthTokenTheClaudeVarsPassThrough(t *testing.T) {
-	t.Setenv(contracts.EnvAnthropicAPIKey, "leaked-daemon-key")
+	t.Setenv(envAnthropicKey, "leaked-daemon-key")
 
 	b, err := NewBackend(context.Background(), Config{Kind: "oneshot", Cmd: "sh -c env"})
 	if err != nil {
@@ -268,7 +268,7 @@ func TestWithoutOAuthTokenTheClaudeVarsPassThrough(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Respond: %v (output %q)", err, out)
 	}
-	if !strings.Contains(out, contracts.EnvAnthropicAPIKey+"=leaked-daemon-key") {
+	if !strings.Contains(out, envAnthropicKey+"=leaked-daemon-key") {
 		t.Fatalf("a profile child lost a variable it must keep:\n%s", out)
 	}
 }

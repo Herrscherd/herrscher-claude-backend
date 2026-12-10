@@ -94,7 +94,7 @@ func discoverFrom(ctx context.Context, access contracts.DiscoveryAccess, client 
 	if !access.Policy.Allows(contracts.RouteNative) {
 		return specs, nil
 	}
-	key := strings.TrimSpace(access.Getenv(contracts.EnvAnthropicAPIKey))
+	key := strings.TrimSpace(access.Getenv(envAnthropicKey))
 	if key == "" {
 		return specs, nil
 	}

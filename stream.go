@@ -31,7 +31,7 @@ func withSkillRoot(base []string, root string) []string {
 }
 
 func withMCPConfig(base []string, env map[string]string) []string {
-	path := env[contracts.EnvMCPConfig]
+	path := env[envMCPConfig]
 	if path == "" {
 		return base
 	}

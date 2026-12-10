@@ -57,11 +57,11 @@ func resolveBackend(kind string, stream bool) string {
 }
 
 func checkGatewayPair(env map[string]string) error {
-	if env[contracts.EnvAnthropicBaseURL] == "" {
+	if env[envAnthropicBaseURL] == "" {
 		return nil
 	}
-	if strings.TrimSpace(env[contracts.EnvAnthropicAPIKey]) == "" {
-		return fmt.Errorf("%w: %s is set without %s", ErrGatewayPairIncomplete, contracts.EnvAnthropicBaseURL, contracts.EnvAnthropicAPIKey)
+	if strings.TrimSpace(env[envAnthropicKey]) == "" {
+		return fmt.Errorf("%w: %s is set without %s", ErrGatewayPairIncomplete, envAnthropicBaseURL, envAnthropicKey)
 	}
 	return nil
 }
@@ -69,7 +69,7 @@ func checkGatewayPair(env map[string]string) error {
 const legacyAnthropicAuthVar = "ANTHROPIC_AUTH_TOKEN"
 
 func oauthShadowedNames() []string {
-	return []string{contracts.EnvAnthropicAPIKey, legacyAnthropicAuthVar, contracts.EnvClaudeConfigDir}
+	return []string{envAnthropicKey, legacyAnthropicAuthVar, envClaudeConfigDir}
 }
 
 func oauthInjected(env map[string]string) bool {
@@ -112,7 +112,7 @@ func spawnEnv(base []string, env map[string]string) []string {
 		env = withoutShadowedKeys(env)
 	}
 	merged := contracts.MergeEnv(withoutApprovalSocket(base), env)
-	if env[contracts.EnvAnthropicBaseURL] == "" {
+	if env[envAnthropicBaseURL] == "" {
 		return merged
 	}
 	scrubbed := make([]string, 0, len(merged))
