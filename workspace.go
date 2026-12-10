@@ -110,7 +110,8 @@ type mcpEntry struct {
 
 func writeMCPConfig(root *os.Root, workspace contracts.Workspace) error {
 	servers := make(map[string]mcpEntry, len(workspace.Servers))
-	for _, server := range workspace.Servers {
+	for idx := range workspace.Servers {
+		server := &workspace.Servers[idx]
 		if server.Disabled || server.OAuth {
 			continue
 		}
@@ -123,7 +124,7 @@ func writeMCPConfig(root *os.Root, workspace contracts.Workspace) error {
 	return writeJSONFile(root, mcpConfigFileName, mcpDocument{MCPServers: servers})
 }
 
-func mcpEntryOf(server contracts.MCPServer) (mcpEntry, error) {
+func mcpEntryOf(server *contracts.MCPServer) (mcpEntry, error) {
 	switch {
 	case server.Command != "":
 		return mcpEntry{Type: stdioTransportName, Command: server.Command, Args: server.Args, Env: server.Env}, nil
@@ -136,9 +137,9 @@ func mcpEntryOf(server contracts.MCPServer) (mcpEntry, error) {
 
 func enabledServerNames(servers []contracts.MCPServer) []string {
 	names := make([]string, 0, len(servers))
-	for _, server := range servers {
-		if !server.Disabled {
-			names = append(names, server.Name)
+	for idx := range servers {
+		if !servers[idx].Disabled {
+			names = append(names, servers[idx].Name)
 		}
 	}
 	slices.Sort(names)
