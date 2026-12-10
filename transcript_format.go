@@ -18,8 +18,6 @@ const (
 	claudeAdvisorSuffix = ":advisor:"
 	claudeSyntheticName = "<synthetic>"
 	claudeProjectsDir   = "projects"
-	fnvOffset           = 14695981039346656037
-	fnvPrime            = 1099511628211
 )
 
 type transcriptFormat struct{}
@@ -32,11 +30,11 @@ func (transcriptFormat) Dir(profileDir string) (string, bool) {
 }
 
 func (transcriptFormat) NewReader(string) contracts.TranscriptReader {
-	return &transcriptReader{seen: make(map[uint64]bool)}
+	return &transcriptReader{seen: make(map[string]struct{})}
 }
 
 type transcriptReader struct {
-	seen map[uint64]bool
+	seen map[string]struct{}
 }
 
 type claudeLine struct {
@@ -129,23 +127,13 @@ func claudeEvent(line claudeLine, model string, fast bool, tokens claudeTokens, 
 }
 
 func (r *transcriptReader) first(key string) bool {
-	sum := fnv64(key)
-	if r.seen[sum] {
+	if _, seen := r.seen[key]; seen {
 		return false
 	}
-	r.seen[sum] = true
+	r.seen[key] = struct{}{}
 	return true
 }
 
 func priceableModel(model string) bool {
 	return model != "" && model != claudeSyntheticName
-}
-
-func fnv64(text string) uint64 {
-	sum := uint64(fnvOffset)
-	for index := range len(text) {
-		sum ^= uint64(text[index])
-		sum *= fnvPrime
-	}
-	return sum
 }
