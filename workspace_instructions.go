@@ -8,6 +8,9 @@ import (
 )
 
 func writeInstructions(root *os.Root, instructions contracts.Instructions) error {
+	if instructions.Persona == "" && instructions.User == nil {
+		return nil
+	}
 	persona := instructions.Persona
 	if instructions.User != nil {
 		if err := writeWorkspaceFile(root, filepath.Join(claudeDirName, userNotesFileName), []byte(*instructions.User)); err != nil {
