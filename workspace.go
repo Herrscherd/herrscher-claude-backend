@@ -28,6 +28,7 @@ const (
 	hooksKey               = "hooks"
 	typeKey                = "type"
 	commandKey             = "command"
+	timeoutKey             = "timeout"
 	hookCommandKind        = "command"
 	hookMatchAll           = "*"
 	stdioTransportName     = "stdio"
@@ -322,8 +323,8 @@ func writeStagedFile(root *os.Root, staged string, content []byte) error {
 }
 
 func shellJoin(argv []string) string {
-	words := make([]string, 0, len(argv))
-	for _, arg := range argv {
+	words := []string{quotedWord(argv[0])}
+	for _, arg := range argv[1:] {
 		words = append(words, shellWord(arg))
 	}
 	return strings.Join(words, " ")
@@ -333,6 +334,10 @@ func shellWord(arg string) string {
 	if isShellSafe(arg) {
 		return arg
 	}
+	return quotedWord(arg)
+}
+
+func quotedWord(arg string) string {
 	return "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
 }
 

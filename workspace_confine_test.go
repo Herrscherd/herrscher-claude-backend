@@ -68,7 +68,7 @@ func TestWorkspaceRefusesAClaudeFolderLinkedOutOfTheWorkspace(t *testing.T) {
 	dir, outside := t.TempDir(), t.TempDir()
 	linkOrSkip(t, outside, filepath.Join(dir, claudeDirName))
 
-	if err := prepareWorkspace(contracts.Workspace{Dir: dir, Hooks: oneHook()}); err == nil {
+	if err := prepareWorkspace(contracts.Workspace{Dir: dir, Agent: "rho", Hooks: oneHook()}); err == nil {
 		t.Fatal("settings were written through a .claude folder linked out of the workspace")
 	}
 	if _, err := os.Stat(filepath.Join(outside, settingsFileName)); !errors.Is(err, os.ErrNotExist) {
@@ -83,7 +83,7 @@ func TestWorkspaceRefusesASettingsFileLinkedOutOfTheWorkspace(t *testing.T) {
 	mustWrite(t, filepath.Join(dir, claudeDirName, ".keep"), "", 0o600)
 	linkOrSkip(t, victim, filepath.Join(dir, claudeDirName, settingsFileName))
 
-	if err := prepareWorkspace(contracts.Workspace{Dir: dir, Hooks: oneHook()}); err == nil {
+	if err := prepareWorkspace(contracts.Workspace{Dir: dir, Agent: "rho", Hooks: oneHook()}); err == nil {
 		t.Fatal("a settings file that links out of the workspace was written")
 	}
 	if got := mustRead(t, victim); got != `{"keep":true}` {
@@ -109,7 +109,7 @@ func TestWorkspaceTightensTheModeOfAnExistingMCPConfig(t *testing.T) {
 }
 
 func TestWorkspaceRefusesAHookWithoutAnEvent(t *testing.T) {
-	err := prepareWorkspace(contracts.Workspace{Dir: t.TempDir(), Hooks: []contracts.Hook{{Command: []string{"guard"}}}})
+	err := prepareWorkspace(contracts.Workspace{Dir: t.TempDir(), Agent: "rho", Hooks: []contracts.Hook{{Command: []string{"guard"}}}})
 	if !errors.Is(err, ErrWorkspaceHook) {
 		t.Fatalf("err = %v, want ErrWorkspaceHook", err)
 	}
@@ -119,7 +119,7 @@ func TestWorkspaceRefusesAnEventThatIsNotAListOfGroups(t *testing.T) {
 	dir := t.TempDir()
 	mustWrite(t, filepath.Join(dir, claudeDirName, settingsFileName), `{"hooks":{"PreToolUse":"not a list"}}`, 0o600)
 
-	err := prepareWorkspace(contracts.Workspace{Dir: dir, Hooks: oneHook()})
+	err := prepareWorkspace(contracts.Workspace{Dir: dir, Agent: "rho", Hooks: oneHook()})
 	if !errors.Is(err, ErrSettingsEventListing) {
 		t.Fatalf("err = %v, want ErrSettingsEventListing", err)
 	}
@@ -144,7 +144,7 @@ func TestWorkspaceKeepsTheNumbersAndMarkupOfTheUsersSettings(t *testing.T) {
 	path := filepath.Join(dir, claudeDirName, settingsFileName)
 	mustWrite(t, path, `{"env":{"NOTE":"a<b&c"},"limit":9007199254740993}`, 0o600)
 
-	if err := prepareWorkspace(contracts.Workspace{Dir: dir, Hooks: oneHook()}); err != nil {
+	if err := prepareWorkspace(contracts.Workspace{Dir: dir, Agent: "rho", Hooks: oneHook()}); err != nil {
 		t.Fatalf("prepareWorkspace: %v", err)
 	}
 	got := mustRead(t, path)
@@ -193,7 +193,7 @@ func TestWorkspaceKeepsTheOrderOfTheUsersSettingsKeys(t *testing.T) {
 	path := filepath.Join(dir, claudeDirName, settingsFileName)
 	mustWrite(t, path, `{"zeta":1,"alpha":{"second":2,"first":1},"hooks":{"Stop":[]},"beta":true}`, 0o600)
 
-	if err := prepareWorkspace(contracts.Workspace{Dir: dir, Hooks: oneHook()}); err != nil {
+	if err := prepareWorkspace(contracts.Workspace{Dir: dir, Agent: "rho", Hooks: oneHook()}); err != nil {
 		t.Fatalf("prepareWorkspace: %v", err)
 	}
 	got := mustRead(t, path)

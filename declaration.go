@@ -51,12 +51,19 @@ func backendDeclaration() *contracts.BackendDeclaration {
 		Workspace:     workspacePreparer{},
 		Transcripts:   transcriptFormat{},
 		SessionMCPEnv: envMCPConfig,
-		Owned: contracts.OwnedPaths{Worktree: []string{
-			mcpConfigFileName,
-			".claude/" + settingsFileName,
-			".claude/" + localSettingsFileName,
-			".claude/" + instructionsFileName,
-			".claude/" + userNotesFileName,
-		}},
+		Owned:         ownedPaths(),
+	}
+}
+
+func ownedPaths() contracts.OwnedPaths {
+	instructions := []string{claudeDirName + "/" + instructionsFileName, claudeDirName + "/" + userNotesFileName}
+	return contracts.OwnedPaths{
+		Worktree: append([]string{mcpConfigFileName, settingsRelative, localSettingsRelative}, instructions...),
+		Merged: []contracts.MergedFile{
+			{Path: settingsRelative, Lists: []string{"permissions.allow", hooksKey}},
+			{Path: localSettingsRelative, Lists: []string{managedServersKey, hooksKey}},
+		},
+		Overwritten: instructions,
+		IgnoredDirs: []string{claudeDirName},
 	}
 }

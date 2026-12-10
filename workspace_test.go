@@ -76,6 +76,7 @@ func TestPreparedSettingsGroupEachHookUnderItsEventWithQuotedWords(t *testing.T)
 	dir := t.TempDir()
 	err := workspacePreparer{}.PrepareWorkspace(context.Background(), contracts.Workspace{
 		Dir:   dir,
+		Agent: "rho",
 		Hooks: []contracts.Hook{{Event: "PreToolUse", Command: []string{"/opt/my bin/herrscher", "approve", "--rtk"}}},
 	})
 	if err != nil {
@@ -101,6 +102,7 @@ func TestPreparedSettingsKeepTheUsersOwnHooks(t *testing.T) {
 	}
 	err := workspacePreparer{}.PrepareWorkspace(context.Background(), contracts.Workspace{
 		Dir:   dir,
+		Agent: "rho",
 		Hooks: []contracts.Hook{{Event: "PreToolUse", Command: []string{"herrscher", "approve"}}},
 	})
 	if err != nil {
@@ -120,6 +122,7 @@ func TestPreparingTwiceAddsEachHookGroupOnce(t *testing.T) {
 	dir := t.TempDir()
 	workspace := contracts.Workspace{
 		Dir:   dir,
+		Agent: "rho",
 		Hooks: []contracts.Hook{{Event: "PreToolUse", Command: []string{"herrscher", "approve"}}},
 	}
 	for range 2 {
@@ -161,6 +164,7 @@ func TestWorkspaceRefusesAHooksValueThatIsNotAnObject(t *testing.T) {
 	}
 	err := workspacePreparer{}.PrepareWorkspace(context.Background(), contracts.Workspace{
 		Dir:   dir,
+		Agent: "rho",
 		Hooks: []contracts.Hook{{Event: "PreToolUse", Command: []string{"herrscher"}}},
 	})
 	if !errors.Is(err, ErrSettingsHooksShape) {

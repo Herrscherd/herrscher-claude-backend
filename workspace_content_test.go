@@ -104,6 +104,7 @@ func TestSettingsMergeTheModelServersAndHooks(t *testing.T) {
 	dir := t.TempDir()
 	prepareInto(t, dir, contracts.Workspace{
 		Servers:  []contracts.MCPServer{{Name: "files", Command: "files-mcp"}},
+		Agent:    "rho",
 		Hooks:    []contracts.Hook{{Event: "PreToolUse", Command: []string{"herrscher", "approve"}}},
 		Settings: []byte(`{"permissions":{"allow":["Read"]},"theme":"dark"}`),
 	})
@@ -122,7 +123,7 @@ func TestSettingsMergeTheModelServersAndHooks(t *testing.T) {
       {
         "hooks": [
           {
-            "command": "herrscher approve",
+            "command": "'herrscher' approve",
             "type": "command"
           }
         ],
@@ -180,6 +181,7 @@ func TestDisabledServerIsNotEnabledInSettings(t *testing.T) {
 	dir := t.TempDir()
 	prepareInto(t, dir, contracts.Workspace{
 		Servers: []contracts.MCPServer{{Name: "files", Command: "files-mcp"}, {Name: "parked", Command: "parked", Disabled: true}},
+		Agent:   "rho",
 		Hooks:   oneHook(),
 	})
 	got := mustRead(t, filepath.Join(dir, claudeDirName, settingsFileName))
@@ -193,7 +195,7 @@ func TestSelfToolsServerIsEnabledInTheLocalSettingsOnly(t *testing.T) {
 	prepareInto(t, dir, contracts.Workspace{Servers: []contracts.MCPServer{
 		{Name: "files", Command: "files-mcp"},
 		{Name: selfToolsServer, Command: "/usr/bin/herrscher", Args: []string{"mcp"}},
-	}, Hooks: oneHook()})
+	}, Agent: "rho", Hooks: oneHook()})
 	const want = "{\n  \"enabledMcpjsonServers\": [\n    \"herrscher\"\n  ]\n}\n"
 	if got := mustRead(t, filepath.Join(dir, claudeDirName, localSettingsFileName)); got != want {
 		t.Fatalf("settings.local.json = %q, want %q", got, want)
@@ -236,6 +238,7 @@ func TestPreparingTwiceWritesTheSameBytes(t *testing.T) {
 	dir := t.TempDir()
 	workspace := contracts.Workspace{
 		Servers:      []contracts.MCPServer{{Name: "files", Command: "files-mcp", Env: map[string]string{"A": "1"}}, {Name: selfToolsServer, Command: "herrscher"}},
+		Agent:        "rho",
 		Hooks:        oneHook(),
 		Settings:     []byte(`{"permissions":{"allow":["Read"]}}`),
 		Instructions: contracts.Instructions{Persona: "Tu es Rho.", User: stringPointer("notes")},
@@ -282,6 +285,7 @@ func TestDeclaredOwnedWorktreePathsCoverEveryFileThePreparerWrites(t *testing.T)
 	dir := t.TempDir()
 	prepareInto(t, dir, contracts.Workspace{
 		Servers:      []contracts.MCPServer{{Name: "files", Command: "files-mcp"}, {Name: selfToolsServer, Command: "herrscher"}},
+		Agent:        "rho",
 		Hooks:        oneHook(),
 		Instructions: contracts.Instructions{Persona: "x", User: stringPointer("y")},
 	})

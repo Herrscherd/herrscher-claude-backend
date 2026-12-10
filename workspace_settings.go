@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -20,9 +21,9 @@ func writeSettings(root *os.Root, workspace contracts.Workspace) error {
 	if err != nil {
 		return fmt.Errorf("settings model: %w", err)
 	}
-	servers := enabledServerNames(workspace.Servers)
-	servers = slices.DeleteFunc(servers, func(name string) bool { return name == selfToolsServer })
-	if len(template) == 0 && len(workspace.Hooks) == 0 && len(servers) == 0 {
+	servers := approvedServerNames(workspace)
+	hooks := sharedHooks(workspace)
+	if len(template) == 0 && len(hooks) == 0 && len(servers) == 0 {
 		return nil
 	}
 	settings, err := readObjectFile(root, settingsRelative)
@@ -39,12 +40,33 @@ func writeSettings(root *os.Root, workspace contracts.Workspace) error {
 		}
 		settings = settings.with(managedServersKey, encoded)
 	}
-	if len(workspace.Hooks) > 0 {
-		if settings, err = withHookGroups(settings, workspace.Hooks); err != nil {
+	if len(hooks) > 0 {
+		if settings, err = withHookGroups(settings, hooks); err != nil {
 			return err
 		}
 	}
 	return writeObjectFile(root, settingsRelative, settings)
+}
+
+func approvedServerNames(workspace contracts.Workspace) []string {
+	offered := slices.DeleteFunc(slices.Clone(workspace.Servers), func(server contracts.MCPServer) bool {
+		return server.Name == selfToolsServer || workspace.Agent == "" && server.OAuth
+	})
+	return enabledServerNames(offered)
+}
+
+func sharedHooks(workspace contracts.Workspace) []contracts.Hook {
+	if workspace.Agent == "" {
+		return nil
+	}
+	return workspace.Hooks
+}
+
+func machineHooks(workspace contracts.Workspace) []contracts.Hook {
+	if workspace.Agent == "" {
+		return workspace.Hooks
+	}
+	return nil
 }
 
 func withHookGroups(settings object, hooks []contracts.Hook) (object, error) {
@@ -65,25 +87,41 @@ func withHookGroups(settings object, hooks []contracts.Hook) (object, error) {
 }
 
 func writeLocalSettings(root *os.Root, workspace contracts.Workspace) error {
-	if !hasEnabledServer(workspace.Servers, selfToolsServer) {
+	hooks := machineHooks(workspace)
+	selfTools := hasEnabledServer(workspace.Servers, selfToolsServer)
+	if !selfTools && len(hooks) == 0 {
 		return nil
 	}
 	settings, err := readObjectFile(root, localSettingsRelative)
 	if err != nil {
 		return err
 	}
+	if selfTools {
+		if settings, err = withSelfToolsEnabled(settings); err != nil {
+			return err
+		}
+	}
+	if len(hooks) > 0 {
+		if settings, err = withHookGroups(settings, hooks); err != nil {
+			return err
+		}
+	}
+	return writeObjectFile(root, localSettingsRelative, settings)
+}
+
+func withSelfToolsEnabled(settings object) (object, error) {
 	enabled, err := enabledServerList(settings)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !slices.Contains(enabled, selfToolsServer) {
 		enabled = append(enabled, selfToolsServer)
 	}
 	encoded, err := marshalCompact(enabled)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return writeObjectFile(root, localSettingsRelative, settings.with(managedServersKey, encoded))
+	return settings.with(managedServersKey, encoded), nil
 }
 
 func enabledServerList(settings object) ([]string, error) {
@@ -200,7 +238,7 @@ func appendHookGroup(hooks object, hook contracts.Hook) (object, error) {
 	if hook.Event == "" || len(hook.Command) == 0 {
 		return nil, ErrWorkspaceHook
 	}
-	group, err := marshalCompact(hookGroupOf(hook.Command))
+	group, err := marshalCompact(hookGroupOf(hook))
 	if err != nil {
 		return nil, err
 	}
@@ -218,9 +256,16 @@ func appendHookGroup(hooks object, hook contracts.Hook) (object, error) {
 	return hooks.with(hook.Event, encodedGroups), nil
 }
 
-func hookGroupOf(command []string) map[string]any {
-	handler := map[string]any{typeKey: hookCommandKind, commandKey: shellJoin(command)}
+func hookGroupOf(hook contracts.Hook) map[string]any {
+	handler := map[string]any{typeKey: hookCommandKind, commandKey: shellJoin(hook.Command)}
+	if hook.Timeout > 0 {
+		handler[timeoutKey] = wholeSeconds(hook.Timeout)
+	}
 	return map[string]any{"matcher": hookMatchAll, hooksKey: []any{handler}}
+}
+
+func wholeSeconds(wait time.Duration) int64 {
+	return int64((wait + time.Second - 1) / time.Second)
 }
 
 func eventGroups(hooks object, event string) ([]json.RawMessage, error) {
