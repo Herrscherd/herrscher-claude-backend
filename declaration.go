@@ -6,7 +6,14 @@ const (
 	envClaudeConfigDir  = "CLAUDE_CONFIG_DIR"
 	envAnthropicKey     = "ANTHROPIC_API_KEY"
 	envAnthropicBaseURL = "ANTHROPIC_BASE_URL"
+	envAnthropicModel   = "ANTHROPIC_MODEL"
 	envMCPConfig        = "HERRSCHER_MCP_CONFIG"
+	envOAuthToken       = "CLAUDE_CODE_OAUTH_TOKEN"
+	oauthTokenVaultName = "claude-oauth."
+	anthropicProvider   = "anthropic"
+	usageName           = "Claude"
+	usageGlyph          = "✳"
+	usageTone           = 0xe08a6a
 )
 
 func backendDeclaration() *contracts.BackendDeclaration {
@@ -23,10 +30,23 @@ func backendDeclaration() *contracts.BackendDeclaration {
 		Gateway: contracts.GatewayEnv{
 			BaseURLEnv: envAnthropicBaseURL,
 			TokenEnv:   envAnthropicKey,
+			ModelEnv:   envAnthropicModel,
+			Provider:   anthropicProvider,
 		},
 		Quota: contracts.QuotaDeclaration{
 			Markers: []string{usageLimitReached},
 		},
+		Token: contracts.TokenDeclaration{
+			Env:          envOAuthToken,
+			VaultPrefix:  oauthTokenVaultName,
+			SetupCommand: []string{backendKind, "setup-token"},
+		},
+		Usage: contracts.UsageDeclaration{
+			Name:  usageName,
+			Glyph: usageGlyph,
+			Tone:  usageTone,
+		},
+		Resumable:   true,
 		Workspace:   workspacePreparer{},
 		Transcripts: transcriptFormat{},
 	}

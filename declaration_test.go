@@ -59,3 +59,26 @@ func TestDeclarationRecognisesTheUsageLimitPhrase(t *testing.T) {
 		t.Fatalf("Quota.Markers = %v, want %v", got, want)
 	}
 }
+
+func TestDeclarationHoldsTheOAuthTokenInTheVault(t *testing.T) {
+	token := backendDeclaration().Token
+	if token.Env != envOAuthToken || token.VaultPrefix != oauthTokenVaultName {
+		t.Fatalf("token = %+v, want %s under %s", token, envOAuthToken, oauthTokenVaultName)
+	}
+	if want := []string{backendKind, "setup-token"}; !slices.Equal(token.SetupCommand, want) {
+		t.Fatalf("setup command = %q, want %q", token.SetupCommand, want)
+	}
+}
+
+func TestDeclarationNamesTheModelVariableAndResumes(t *testing.T) {
+	declaration := backendDeclaration()
+	if declaration.Gateway.ModelEnv != envAnthropicModel || declaration.Gateway.Provider != anthropicProvider {
+		t.Fatalf("gateway = %+v, want model %s and provider %s", declaration.Gateway, envAnthropicModel, anthropicProvider)
+	}
+	if !declaration.Resumable {
+		t.Fatal("Resumable = false, want true: the CLI resumes its sessions")
+	}
+	if declaration.Usage.Name != usageName || declaration.Usage.Glyph != usageGlyph || declaration.Usage.Tone != usageTone {
+		t.Fatalf("usage = %+v, want %s %s", declaration.Usage, usageName, usageGlyph)
+	}
+}
