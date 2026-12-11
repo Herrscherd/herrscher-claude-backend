@@ -14,6 +14,8 @@ const (
 	usageName              = "Claude"
 	usageGlyph             = "✳"
 	usageTone              = 0xe08a6a
+	anthropicBaseURL       = "https://api.anthropic.com"
+	skillsDir              = nativeConfigDirName + "/skills"
 )
 
 func backendDeclaration() *contracts.BackendDeclaration {
@@ -45,7 +47,17 @@ func backendDeclaration() *contracts.BackendDeclaration {
 			Name:  usageName,
 			Glyph: usageGlyph,
 			Tone:  usageTone,
+
+			Unpriced: unpricedModels(),
 		},
+		Upstream: contracts.UpstreamDeclaration{
+			BaseURL: anthropicBaseURL,
+			Auth:    contracts.GatewayAuthXAPIKey,
+		},
+		ContextWindow: context200K,
+		SkillsDir:     skillsDir,
+		Conversations: conversationFormat{},
+		ShellSettings: shellSettings{},
 		Resumable:     true,
 		LoginStatus:   loginStatus{},
 		Workspace:     workspacePreparer{},
@@ -53,6 +65,10 @@ func backendDeclaration() *contracts.BackendDeclaration {
 		SessionMCPEnv: envMCPConfig,
 		Owned:         ownedPaths(),
 	}
+}
+
+func unpricedModels() []string {
+	return []string{claudeSyntheticName, "synthetic", "opus", "sonnet", "haiku", "fable"}
 }
 
 func ownedPaths() contracts.OwnedPaths {
