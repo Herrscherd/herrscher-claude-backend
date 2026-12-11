@@ -1,0 +1,27 @@
+[
+  {
+    "id": "claude.setup.about",
+    "description": "Description of the Claude backend module",
+    "other": "Claude Code, subscription or API key"
+  },
+  {
+    "id": "claude.setup.question",
+    "description": "Question of the Claude screen",
+    "other": "How does the agent sign in to Claude?"
+  },
+  {
+    "id": "claude.setup.subscription",
+    "description": "Claude sign-in choice",
+    "other": "Claude subscription"
+  },
+  {
+    "id": "claude.setup.subscription_hint",
+    "description": "Hint of the Claude subscription choice",
+    "other": "signs in through claude auth login, no key"
+  },
+  {
+    "id": "claude.setup.key_hint",
+    "description": "Setup screen: example of the API key",
+    "other": "sk-ant-…"
+  }
+]
