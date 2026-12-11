@@ -64,6 +64,7 @@ func backendDeclaration() *contracts.BackendDeclaration {
 		Transcripts:   transcriptFormat{},
 		SessionMCPEnv: envMCPConfig,
 		Owned:         ownedPaths(),
+		Keybindings:   keybindings(),
 	}
 }
 
