@@ -28,8 +28,8 @@ func (conversationFormat) MessageID(line []byte) string {
 }
 
 func (conversationFormat) Rename(line []byte, token string) ([]byte, error) {
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(line, &fields) != nil {
+	fields, isObject := lineFields(line)
+	if !isObject {
 		return line, nil
 	}
 	if _, named := fields[conversationIDKey]; !named {
@@ -41,6 +41,12 @@ func (conversationFormat) Rename(line []byte, token string) ([]byte, error) {
 	}
 	fields[conversationIDKey] = encoded
 	return json.Marshal(fields)
+}
+
+func lineFields(line []byte) (map[string]json.RawMessage, bool) {
+	var fields map[string]json.RawMessage
+	err := json.Unmarshal(line, &fields)
+	return fields, err == nil
 }
 
 func projectDirName(dir string) string {
