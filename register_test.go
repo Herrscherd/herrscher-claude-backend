@@ -22,9 +22,10 @@ func backendPlugin(t *testing.T) contracts.Plugin {
 
 func envSetting(t *testing.T) contracts.Setting {
 	t.Helper()
-	for _, s := range backendPlugin(t).Manifest.Config {
-		if s.Key == "env" {
-			return s
+	plugin := backendPlugin(t)
+	for index := range plugin.Manifest.Config {
+		if plugin.Manifest.Config[index].Key == "env" {
+			return plugin.Manifest.Config[index]
 		}
 	}
 	t.Fatal(`the manifest declares no "env" setting: the host cannot inject gateway credentials`)
@@ -88,4 +89,17 @@ func TestDeclaresPerToolCallGateGrain(t *testing.T) {
 		return
 	}
 	t.Fatal("claude backend did not self-register into contracts.Default")
+}
+
+func TestManifestDeclaresDisplayIdentity(t *testing.T) {
+	for _, p := range contracts.Default.Backends() {
+		if p.Manifest.Kind != "claude" {
+			continue
+		}
+		if p.Manifest.DisplayName != "Claude Code" || p.Manifest.Logo != "claude" {
+			t.Fatalf("display identity = %q/%q, want Claude Code/claude", p.Manifest.DisplayName, p.Manifest.Logo)
+		}
+		return
+	}
+	t.Fatal("claude did not self-register into contracts.Default")
 }
