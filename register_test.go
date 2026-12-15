@@ -89,3 +89,16 @@ func TestDeclaresPerToolCallGateGrain(t *testing.T) {
 	}
 	t.Fatal("claude backend did not self-register into contracts.Default")
 }
+
+func TestManifestDeclaresDisplayIdentity(t *testing.T) {
+	for _, p := range contracts.Default.Backends() {
+		if p.Manifest.Kind != "claude" {
+			continue
+		}
+		if p.Manifest.DisplayName != "Claude Code" || p.Manifest.Logo != "claude" {
+			t.Fatalf("display identity = %q/%q, want Claude Code/claude", p.Manifest.DisplayName, p.Manifest.Logo)
+		}
+		return
+	}
+	t.Fatal("claude did not self-register into contracts.Default")
+}

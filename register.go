@@ -12,9 +12,11 @@ func init() {
 	texts := newMessages()
 	contracts.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{
-			Kind:     backendKind,
-			Category: contracts.CategoryBackend,
-			Status:   contracts.StatusLive,
+			Kind:        backendKind,
+			DisplayName: "Claude Code",
+			Logo:        "claude",
+			Category:    contracts.CategoryBackend,
+			Status:      contracts.StatusLive,
 			Config: []contracts.Setting{
 				{Key: "cmd", Env: "CLAUDE_CMD", Help: texts.english(keySettingCmd), Default: backendKind},
 				{Key: "model", Env: "CLAUDE_MODEL", Help: texts.english(keySettingModel)},
