@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -65,7 +64,7 @@ func TestDiscoverRefusesACLIThatDoesNotAnswer(t *testing.T) {
 }
 
 func TestDiscoverSkipsTheLinesThatAreNotFrames(t *testing.T) {
-	binary := fakeClaude(t, `{}`, "a new version is available\n\n"+cliListing)
+	binary := fakeClaude(t, `{}`, "a new version is available\n\n[\"x\"]\n\"x\"\n42\n{\"type\":\"system\",\"response\":\"x\"}\n"+cliListing)
 	models, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: cliEnv(binary)})
 	if err != nil || len(models) != 3 {
 		t.Fatalf("models = %+v, err = %v, want the three of the listing", models, err)
@@ -74,7 +73,7 @@ func TestDiscoverSkipsTheLinesThatAreNotFrames(t *testing.T) {
 
 func TestDiscoverRefusesAnEndlessCLIListing(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "claude")
-	script := "#!/bin/sh\nhead -c " + strconv.Itoa(cliListingMaxBytes+1) + " /dev/zero\n"
+	script := "#!/bin/sh\nexec cat /dev/zero\n"
 	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}

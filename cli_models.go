@@ -36,9 +36,9 @@ type cliListingBuffer struct {
 }
 
 func (b *cliListingBuffer) Write(data []byte) (int, error) {
-	if b.exceeded || b.data.Len()+len(data) > cliListingMaxBytes {
+	if b.data.Len()+len(data) > cliListingMaxBytes {
 		b.exceeded = true
-		return len(data), nil
+		return 0, errCLIListingTooLarge
 	}
 	return b.data.Write(data)
 }
@@ -49,9 +49,9 @@ type controlFrame struct {
 }
 
 type controlResponse struct {
-	Subtype   string           `json:"subtype"`
-	RequestID string           `json:"request_id"`
-	Response  initializeAnswer `json:"response"`
+	Subtype   string          `json:"subtype"`
+	RequestID string          `json:"request_id"`
+	Response  json.RawMessage `json:"response"`
 }
 
 type initializeAnswer struct {
@@ -77,11 +77,12 @@ func listCLIModels(ctx context.Context, getenv func(string) string) ([]contracts
 	command.Stdin = strings.NewReader(initializeRequest)
 	var out cliListingBuffer
 	command.Stdout = &out
-	if err := runGroup(command); err != nil {
-		return nil, fmt.Errorf("list models of the claude cli: %w", errors.Join(err, ctx.Err()))
-	}
+	err := runGroup(command)
 	if out.exceeded {
 		return nil, errCLIListingTooLarge
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list models of the claude cli: %w", errors.Join(err, ctx.Err()))
 	}
 	answer, err := initializeAnswerIn(out.data.Bytes())
 	if err != nil {
@@ -92,18 +93,21 @@ func listCLIModels(ctx context.Context, getenv func(string) string) ([]contracts
 
 func initializeAnswerIn(output []byte) (initializeAnswer, error) {
 	for line := range bytes.SplitSeq(output, []byte(controlFrameLineBreak)) {
-		if !json.Valid(line) {
+		var frame controlFrame
+		if json.Unmarshal(line, &frame) != nil || !frame.answersInitialize() {
 			continue
 		}
-		var frame controlFrame
-		if err := json.Unmarshal(line, &frame); err != nil {
-			return initializeAnswer{}, fmt.Errorf("decode claude control frame: %w", err)
+		var answer initializeAnswer
+		if err := json.Unmarshal(frame.Response.Response, &answer); err != nil {
+			return initializeAnswer{}, fmt.Errorf("decode the models of the claude cli: %w", err)
 		}
-		if frame.Type == controlResponseType && frame.Response.RequestID == initializeRequestID && frame.Response.Subtype == controlSuccess {
-			return frame.Response.Response, nil
-		}
+		return answer, nil
 	}
 	return initializeAnswer{}, errCLIModelsUnanswered
+}
+
+func (f *controlFrame) answersInitialize() bool {
+	return f.Type == controlResponseType && f.Response.RequestID == initializeRequestID && f.Response.Subtype == controlSuccess
 }
 
 func specsFromCLI(models []cliModel) []contracts.ModelSpec {
