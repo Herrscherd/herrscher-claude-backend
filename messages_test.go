@@ -22,7 +22,8 @@ func allMessageKeys() []string {
 		keySettingCmd, keySettingModel, keySettingStream, keySettingDir, keySettingKind, keySettingEnv, keySettingSkillRoot,
 		keyGatewayPairIncomplete,
 		keyApprovalUnreachable, keyApprovalNoTurn, keyApprovalMismatch, keyApprovalOpenFailed, keyApprovalPathTooLong, keyApprovalDirFailed,
-		keyModelsRefused, keyModelsPagination, keyModelsTooMany, keyModelsRedirect,
+		keyModelsRefused, keyModelsPagination, keyModelsTooMany, keyModelsRedirect, keyModelsUnanswered,
+		keyModelsTooLarge,
 		keyTurnFailed, keyTurnStreamEnded, keyTurnResponderClosed,
 		keyUsageNoLogin, keyUsageExpired, keyUsageRefused, keyUsageUnknown, keyUsageLoginFile,
 	}
@@ -193,6 +194,8 @@ func TestEnglishMessages(t *testing.T) {
 		keyModelsPagination:      "models endpoint paginates without a cursor",
 		keyModelsTooMany:         "models endpoint has more pages than the limit",
 		keyModelsRedirect:        "models endpoint redirected away from its own https host, the key is not resent",
+		keyModelsUnanswered:      "the claude cli did not answer the model list request",
+		keyModelsTooLarge:        "the model list of the claude cli is larger than the limit",
 		keyTurnFailed:            "claude reported an error",
 	}
 	for key, text := range want {
@@ -217,6 +220,8 @@ func TestFrenchMessages(t *testing.T) {
 		keyModelsPagination:      "le service de liste des modèles annonce une page suivante sans curseur",
 		keyModelsTooMany:         "le service de liste des modèles a plus de pages que la limite",
 		keyModelsRedirect:        "le service de liste des modèles a redirigé hors de son hôte https, la clé n'est pas renvoyée",
+		keyModelsUnanswered:      "le CLI claude n'a pas répondu à la demande de liste des modèles",
+		keyModelsTooLarge:        "la liste des modèles du CLI claude dépasse la taille limite",
 		keyTurnFailed:            "claude a signalé une erreur",
 	}
 	for key, text := range want {
@@ -267,6 +272,8 @@ func TestErrorsCarryTheCatalogEnglish(t *testing.T) {
 		{errModelsPagination, keyModelsPagination},
 		{errModelsTooMany, keyModelsTooMany},
 		{errModelsRedirect, keyModelsRedirect},
+		{errCLIModelsUnanswered, keyModelsUnanswered},
+		{errCLIListingTooLarge, keyModelsTooLarge},
 		{errTurnReported, keyTurnFailed},
 	}
 	for _, tc := range cases {

@@ -18,7 +18,7 @@ func init() {
 			Category:    contracts.CategoryBackend,
 			Status:      contracts.StatusLive,
 			Config: []contracts.Setting{
-				{Key: "cmd", Env: "CLAUDE_CMD", Help: texts.english(keySettingCmd), Default: backendKind},
+				{Key: "cmd", Env: envClaudeCmd, Help: texts.english(keySettingCmd), Default: backendKind},
 				{Key: "model", Env: "CLAUDE_MODEL", Help: texts.english(keySettingModel)},
 				{Key: "stream", Env: "CLAUDE_STREAM", Help: texts.english(keySettingStream), Default: "true"},
 				{Key: "dir", Env: "CLAUDE_DIR", Help: texts.english(keySettingDir)},
@@ -26,7 +26,6 @@ func init() {
 				{Key: "env", Env: "", Help: texts.english(keySettingEnv)},
 				{Key: "skill-root", Env: "", Help: texts.english(keySettingSkillRoot)},
 			},
-			Models:       Models(),
 			Capabilities: contracts.Capabilities{Gate: contracts.GrainTool, Compactor: true, HistoryEditor: true},
 		},
 		Declaration: backendDeclaration(),

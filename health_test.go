@@ -112,44 +112,33 @@ func TestProbeDeepReportsTurnOutcome(t *testing.T) {
 	}
 }
 
-func TestProbeDeepRunsCheapestNativeModelWithoutTools(t *testing.T) {
-	binary := fakeClaude(t, `{"loggedIn": true}`, `{"is_error":false,"result":"ok"}`)
-	probe(context.Background(), probeAccess(binary, "", true))
-	raw, err := os.ReadFile(fakeArgsFile(binary))
-	if err != nil {
-		t.Fatalf("read args: %v", err)
+func TestProbeDeepRunsTheModelTheHostNamesWithoutTools(t *testing.T) {
+	tests := []struct {
+		name  string
+		model string
+		want  string
+	}{
+		{name: "cheapest known", model: "claude-small-9", want: "\n--model\nclaude-small-9\n"},
+		{name: "none known", want: "\n--no-session-persistence\n"},
 	}
-	args := string(raw)
-	if want := "\n--model\nclaude-haiku-5-5\n"; !strings.Contains("\n"+args, want) {
-		t.Fatalf("args %q lack %q", args, want)
-	}
-	if want := "\n--tools\n\n"; !strings.Contains("\n"+args, want) {
-		t.Fatalf("args %q do not pass an empty --tools", args)
-	}
-}
-
-func TestCheapestModelIsTheLowestPricedVisibleNativeModel(t *testing.T) {
-	cheapest := cheapestModel()
-	if cheapest != "claude-haiku-5-5" {
-		t.Fatalf("cheapestModel() = %q, want claude-haiku-5-5", cheapest)
-	}
-	specs := Models()
-	price := func(arg string) float64 {
-		for _, spec := range specs {
-			if spec.Arg == arg {
-				return spec.InputPrice + spec.OutputPrice
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			binary := fakeClaude(t, `{"loggedIn": true}`, `{"is_error":false,"result":"ok"}`)
+			access := probeAccess(binary, "", true)
+			access.CheapestModel = tt.model
+			probe(context.Background(), access)
+			raw, err := os.ReadFile(fakeArgsFile(binary))
+			if err != nil {
+				t.Fatalf("read args: %v", err)
 			}
-		}
-		t.Fatalf("%q is not in the catalogue", arg)
-		return 0
-	}
-	for _, spec := range specs {
-		if spec.Route != contracts.RouteNative || spec.Hidden {
-			continue
-		}
-		if price(spec.Arg) < price(cheapest) {
-			t.Fatalf("%s is cheaper than the cheapest %q", spec.Arg, cheapest)
-		}
+			args := "\n" + string(raw)
+			if !strings.Contains(args, tt.want) || strings.Contains(args, "--model") != (tt.model != "") {
+				t.Fatalf("args %q, want %q", args, tt.want)
+			}
+			if !strings.Contains(args, "\n--tools\n\n") {
+				t.Fatalf("args %q do not pass an empty --tools", args)
+			}
+		})
 	}
 }
 

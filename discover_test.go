@@ -2,19 +2,19 @@ package claude
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
-
-func noEnv(string) string { return "" }
 
 func keyEnv(key string) func(string) string {
 	return func(name string) string {
@@ -29,13 +29,6 @@ func writeBody(t *testing.T, w http.ResponseWriter, body string) {
 	t.Helper()
 	if _, err := io.WriteString(w, body); err != nil {
 		t.Errorf("write response: %v", err)
-	}
-}
-
-func TestDiscoverWithoutCredentialsListsNothing(t *testing.T) {
-	models, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: noEnv})
-	if err != nil || models != nil {
-		t.Fatalf("discover = %v, %v; want nil, nil", models, err)
 	}
 }
 
@@ -201,25 +194,33 @@ func TestSpecFromAPIKeepsOnlyActiveClaudeModels(t *testing.T) {
 	}
 }
 
-func TestEffortsFollowSupportedLevelsInOrder(t *testing.T) {
-	effort := apiEffort{
-		Supported: true,
-		Low:       effortLevel{Supported: true},
-		High:      effortLevel{Supported: true},
-		Max:       effortLevel{Supported: true},
+func TestSpecFromAPIKeepsEveryModelAGatewayServes(t *testing.T) {
+	spec, ok := specFromAPI(apiModel{ID: "glm-4.7", Type: "model", Lifecycle: "active"}, contracts.RouteGateway)
+	if !ok || spec.ID != "gw-glm-4.7" || spec.Arg != "glm-4.7" {
+		t.Fatalf("spec = %+v, kept %v; want gw-glm-4.7 whatever its vendor", spec, ok)
 	}
-	got := efforts(effort)
-	want := []string{"low", "high", "max"}
-	if len(got) != len(want) {
-		t.Fatalf("efforts = %v, want %v", got, want)
+}
+
+func TestEffortsFollowTheOrderAndNamesOfTheAPI(t *testing.T) {
+	cases := map[string]struct {
+		body string
+		want []string
+	}{
+		"known and new levels": {`{"supported":true,"low":{"supported":true},"medium":{"supported":false},"beyond":{"supported":true},"max":{"supported":true}}`, []string{"low", "beyond", "max"}},
+		"unsupported":          {`{"supported":false,"low":{"supported":true}}`, nil},
+		"unknown field shape":  {`{"supported":true,"default":"high","high":{"supported":true}}`, []string{"high"}},
+		"null":                 {`null`, nil},
 	}
-	for index := range want {
-		if got[index] != want[index] {
-			t.Fatalf("efforts = %v, want %v", got, want)
-		}
-	}
-	if efforts(apiEffort{}) != nil {
-		t.Fatal("unsupported effort returned levels")
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			var effort apiEffort
+			if err := json.Unmarshal([]byte(test.body), &effort); err != nil {
+				t.Fatal(err)
+			}
+			if got := efforts(effort); !slices.Equal(got, test.want) {
+				t.Fatalf("efforts = %v, want %v", got, test.want)
+			}
+		})
 	}
 }
 

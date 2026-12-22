@@ -68,7 +68,7 @@ func probe(ctx context.Context, access contracts.ProbeAccess) contracts.ProbeRep
 	}
 	if access.Deep {
 		var turn probeTurn
-		if report, ok := runProbeCommand(ctx, env, &turn, binary, deepProbeArgs()...); !ok {
+		if report, ok := runProbeCommand(ctx, env, &turn, binary, deepProbeArgs(access.CheapestModel)...); !ok {
 			return report
 		}
 		if turn.IsError {
@@ -109,30 +109,18 @@ func loginRemedy(account contracts.ProfileName) contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeHealthRemedyRun, Args: []contracts.Arg{contracts.Text("Command", command)}}
 }
 
-func deepProbeArgs() []string {
-	return []string{
+func deepProbeArgs(model string) []string {
+	args := []string{
 		"-p", probePrompt,
 		"--output-format", "json",
-		"--model", cheapestModel(),
 		"--tools", "",
 		"--strict-mcp-config",
 		"--no-session-persistence",
 	}
-}
-
-func cheapestModel() string {
-	var cheapest contracts.ModelSpec
-	specs := Models()
-	for i := range specs {
-		spec := &specs[i]
-		if spec.Route != contracts.RouteNative || spec.Hidden {
-			continue
-		}
-		if cheapest.Arg == "" || spec.InputPrice+spec.OutputPrice < cheapest.InputPrice+cheapest.OutputPrice {
-			cheapest = *spec
-		}
+	if model == "" {
+		return args
 	}
-	return cheapest.Arg
+	return append(args, "--model", model)
 }
 
 func runProbeCommand(ctx context.Context, env []string, into any, binary string, args ...string) (contracts.ProbeReport, bool) {

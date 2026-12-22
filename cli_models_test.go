@@ -1,0 +1,102 @@
+package claude
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
+
+const endlessListingDeadline = 30 * time.Second
+
+const cliListing = `{"type":"system","subtype":"init"}
+{"type":"control_response","response":{"subtype":"success","request_id":"list-models","response":{"models":[` +
+	`{"value":"default","resolvedModel":"claude-large-9","displayName":"Default (recommended)","supportedEffortLevels":["low","high"]},` +
+	`{"value":"large","resolvedModel":"claude-large-9","displayName":"Large 9","supportedEffortLevels":["low","high"]},` +
+	`{"value":"claude-large-8","resolvedModel":"claude-large-8","displayName":"Large 8","overflow":true},` +
+	`{"value":"claude-small-9","displayName":"Small 9"}]}}}`
+
+func cliEnv(binary string) func(string) string {
+	return func(name string) string {
+		if name == envClaudeCmd {
+			return binary
+		}
+		return ""
+	}
+}
+
+func TestDiscoverReadsTheListOfTheCLIWithoutAnAPIKey(t *testing.T) {
+	binary := fakeClaude(t, `{}`, cliListing)
+
+	models, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: cliEnv(binary)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(models) != 3 {
+		t.Fatalf("models = %+v, want three", models)
+	}
+	large, retired, small := models[0], models[1], models[2]
+	if large.ID != "claude-large-9" || large.Arg != "claude-large-9" || large.Label != "Large 9" || !large.Default || large.Hidden || len(large.Efforts) != 2 {
+		t.Fatalf("default model = %+v", large)
+	}
+	if retired.ID != "claude-large-8" || !retired.Hidden || retired.Default || len(retired.Efforts) != 0 {
+		t.Fatalf("overflow model = %+v, want it hidden", retired)
+	}
+	if small.ID != "claude-small-9" || small.Route != contracts.RouteNative {
+		t.Fatalf("model without a resolved name = %+v", small)
+	}
+}
+
+func TestDiscoverKeepsADefaultModelNamedNowhereElse(t *testing.T) {
+	models := specsFromCLI([]cliModel{{Value: defaultModelAlias, ResolvedModel: "claude-new-1", DisplayName: "Default (recommended)"}})
+	if len(models) != 1 || models[0].Label != "claude-new-1" || !models[0].Default {
+		t.Fatalf("models = %+v, want the default one under its own ID", models)
+	}
+}
+
+func TestDiscoverRefusesACLIThatDoesNotAnswer(t *testing.T) {
+	binary := fakeClaude(t, `{}`, `{"type":"control_response","response":{"subtype":"error","request_id":"list-models"}}`)
+	if _, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: cliEnv(binary)}); !errors.Is(err, errCLIModelsUnanswered) {
+		t.Fatalf("err = %v, want errCLIModelsUnanswered", err)
+	}
+}
+
+func TestDiscoverSkipsTheLinesThatAreNotFrames(t *testing.T) {
+	binary := fakeClaude(t, `{}`, "a new version is available\n\n[\"x\"]\n\"x\"\n42\n{\"type\":\"system\",\"response\":\"x\"}\n"+cliListing)
+	models, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: cliEnv(binary)})
+	if err != nil || len(models) != 3 {
+		t.Fatalf("models = %+v, err = %v, want the three of the listing", models, err)
+	}
+}
+
+func TestDiscoverRefusesAnEndlessCLIListing(t *testing.T) {
+	binary := filepath.Join(t.TempDir(), "claude")
+	script := "#!/bin/sh\ntrap '' PIPE\nwhile :; do cat /dev/zero; done\n"
+	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), endlessListingDeadline)
+	defer cancel()
+	_, err := discover(ctx, contracts.DiscoveryAccess{Getenv: cliEnv(binary)})
+	if ctx.Err() != nil {
+		t.Fatal("the endless listing ran until the deadline")
+	}
+	if !errors.Is(err, errCLIListingTooLarge) {
+		t.Fatalf("err = %v, want errCLIListingTooLarge", err)
+	}
+}
+
+func TestDiscoverNamesAMissingCLI(t *testing.T) {
+	_, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: cliEnv("herrscher-no-such-claude")})
+	if !errors.Is(err, exec.ErrNotFound) {
+		t.Fatalf("err = %v, want exec.ErrNotFound", err)
+	}
+	if _, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: cliEnv(filepath.Join(t.TempDir(), "claude"))}); err == nil {
+		t.Fatal("a missing binary lists no error")
+	}
+}
