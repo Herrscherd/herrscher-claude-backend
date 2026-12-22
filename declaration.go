@@ -54,7 +54,6 @@ func backendDeclaration() *contracts.BackendDeclaration {
 			BaseURL: anthropicBaseURL,
 			Auth:    contracts.GatewayAuthXAPIKey,
 		},
-		ContextWindow: context200K,
 		SkillsDir:     skillsDir,
 		Conversations: conversationFormat{},
 		ShellSettings: shellSettings{},
@@ -69,7 +68,7 @@ func backendDeclaration() *contracts.BackendDeclaration {
 }
 
 func unpricedModels() []string {
-	return []string{claudeSyntheticName, "synthetic", "opus", "sonnet", "haiku", "fable"}
+	return []string{claudeSyntheticName, "synthetic"}
 }
 
 func ownedPaths() contracts.OwnedPaths {

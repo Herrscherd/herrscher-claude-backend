@@ -143,7 +143,7 @@ func TestLimitsFromReportsThePlan(t *testing.T) {
 			var gotAuth, gotBeta string
 			server := usageServer(t, tt.status, tt.body, &gotAuth, &gotBeta)
 			dir := writePlanCredentials(t, tt.expiresAt, tt.subscriptionType, tt.rateLimitTier)
-			report, err := limitsFrom(context.Background(), contracts.ProbeAccess{Getenv: configEnv(dir)}, newUsageClient(), server.URL, testNow())
+			report, err := limitsFrom(context.Background(), contracts.ProbeAccess{Getenv: configEnv(dir), Models: familyModels()}, newUsageClient(), server.URL, testNow())
 			if tt.wantErr {
 				assertUsageFailure(t, err, tt.wantCause)
 				return

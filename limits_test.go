@@ -93,6 +93,10 @@ func usageServer(t *testing.T, status int, body string, gotAuth, gotBeta *string
 	return server
 }
 
+func familyModels() []contracts.ModelSpec {
+	return []contracts.ModelSpec{{Arg: "claude-opus-9"}, {Arg: "claude-fable-9"}, {Arg: "claude-sonnet-9"}}
+}
+
 func findLimit(limits []contracts.Limit, window contracts.LimitWindow, scope string) (contracts.Limit, bool) {
 	for _, limit := range limits {
 		if limit.Window == window && limit.Scope == scope {
@@ -107,7 +111,7 @@ func TestLimitsFromReadsUsageEndpoint(t *testing.T) {
 	server := usageServer(t, http.StatusOK, usageBody, &gotAuth, &gotBeta)
 	dir := writeCredentials(t, testNow().Add(time.Hour))
 
-	report, err := limitsFrom(context.Background(), contracts.ProbeAccess{Getenv: configEnv(dir)}, newUsageClient(), server.URL, testNow())
+	report, err := limitsFrom(context.Background(), contracts.ProbeAccess{Getenv: configEnv(dir), Models: familyModels()}, newUsageClient(), server.URL, testNow())
 	if err != nil {
 		t.Fatalf("limitsFrom: %v", err)
 	}
@@ -143,7 +147,7 @@ func TestLimitsFromReportMapsFiveHourWindow(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"five_hour":{"utilization":30,"resets_at":"2026-11-08T16:00:00+00:00"}}`), &report); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	limits, err := limitsFromReport(report)
+	limits, err := limitsFromReport(report, familyModels())
 	if err != nil {
 		t.Fatalf("limitsFromReport: %v", err)
 	}

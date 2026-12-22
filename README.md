@@ -395,39 +395,25 @@ never removes directories it did not create.
 
 ## Model catalog
 
-`Models` is the declared catalog, published through `Manifest.Models`. Each
-entry carries its id, label, efforts and its `Route`: `native` uses the
-machine's own vendor login, `gateway` uses the product's account. `Arg` is what
-goes on the CLI's `--model`, and `ID` is what the host persists.
+No model is written in this module: `Discover` asks what is served now, so a
+model Anthropic releases appears without a release of the backend.
 
-Each native entry carries its price in USD per million tokens (input, output,
-cache read, and the 5-minute cache write) and its context window in tokens. The
-values are the base tier of the Anthropic pricing page
-(https://platform.claude.com/docs/en/about-claude/pricing) and the model pages
-of the Anthropic docs. Haiku 4.5 is 200K tokens, every other model listed is 1M.
+- With `ANTHROPIC_API_KEY`, the native models come from `/v1/models`.
+- Without it, they come from the claude CLI. The backend starts it in
+  `stream-json` mode, sends one `initialize` control request and reads the
+  models of the answer, which are the ones of the signed-in account. It starts
+  no turn, no hook, no MCP server and keeps no session. The answer also names
+  the account: it is never logged nor kept.
+- With a gateway pair, the gateway models come from its `/v1/models`, with the
+  `gw-` prefix on their `ID`. Every model the gateway serves is listed, whatever
+  its vendor.
 
-What the catalog does not model:
+A model the CLI lists as overflow is `Hidden`: it still runs, the selector does
+not offer it. The entry the CLI calls `default` only marks which model is
+`Default`. The efforts are the ones the CLI gives for each model.
 
-- The 1-hour cache write. Only the 5-minute write goes in `CacheWritePrice`.
-- The Claude Haiku 5.5 long-prompt tier. A prompt over 100,000 tokens costs
-  $0.50 input, $0.625 5-minute cache write, $1 1-hour cache write, $0.05 cache
-  read and $2.50 output. The contract has no tier field, so the entry carries
-  the base tier only, and a request over 100,000 tokens is under-priced by a
-  factor of five.
-- The batch discount (50%) and the US-only inference multiplier (1.1x on
-  `inference_geo` requests).
-
-Gateway entries (`gw-*`) carry no price. The gateway route bills at our price,
-not Anthropic's (see the `InputPrice` contract on `ModelSpec`), and that price
-is not published in this catalog. Copying the native list price would show a
-price that is not ours, so their four price fields stay 0, which means unknown.
-Their context window is the window of the native entry with the same `Arg`,
-assumed to hold on the gateway as well. GLM 4.7, Qwen3 Coder and DeepSeek V3
-have no native twin in this catalog, so their window stays 0.
-
-Retired or superseded models are `Hidden`. A model still listed as current is
-visible, including the `[1m]` variant of Opus 5.5, which has the same window as
-its base entry.
+The CLI gives neither price nor context window. The host fills both from its
+price list.
 
 The host filters the catalog by route policy and builds its selector from it, so
 the core stays model-agnostic.
@@ -549,7 +535,8 @@ with the account environment, the profile env merged over the host env. Logged
 out is `off`, with the remedy `herrscher account add claude <name>` for a
 profile or `claude auth login` for the native account. Logged in is `ok` with
 the latency of the check. With `Deep` it also runs one turn of one token on the
-cheapest native model, with no tool: a rate limit is `degraded`, refused
+model the host names as the cheapest it knows, or on the CLI's default model when
+it names none, with no tool: a rate limit is `degraded`, refused
 credentials are `down`, a server error is `degraded`, and a missing CLI is
 `down`.
 
@@ -568,7 +555,7 @@ OAuth access token, where `<config>` is the same directory as in the history
 section. The backend maps `five_hour`, `seven_day` and the weekly windows of each
 model family, whether they come as `seven_day_<family>` or in the `limits`
 array, to `contracts.Limit`. The `seven_day_<family>` keys are kept only for the
-families of the model catalogue (`Models`); other keys such as
+families of the models the host passes (`ProbeAccess.Models`); other keys such as
 `seven_day_oauth_apps` are ignored. A response with no known window returns the
 plan alone, with no limits and no error, when the plan is known. A missing,
 expired or unusable token, an unreadable body, a 403, a 429 or a 5xx match

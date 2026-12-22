@@ -75,7 +75,7 @@ func limitsFrom(ctx context.Context, access contracts.ProbeAccess, client *http.
 		return contracts.LimitReport{}, limitsUnavailable(err)
 	}
 	plan := planName(oauth.SubscriptionType, oauth.RateLimitTier)
-	windows, err := limitsFromReport(report)
+	windows, err := limitsFromReport(report, access.Models)
 	if errors.Is(err, errUsageUnknown) && plan != "" {
 		return contracts.LimitReport{Plan: plan}, nil
 	}
@@ -124,9 +124,9 @@ func decodeUsage(response *http.Response) (map[string]json.RawMessage, error) {
 	return report, nil
 }
 
-func limitsFromReport(report map[string]json.RawMessage) ([]contracts.Limit, error) {
+func limitsFromReport(report map[string]json.RawMessage, models []contracts.ModelSpec) ([]contracts.Limit, error) {
 	var found []contracts.Limit
-	families := modelFamilies()
+	families := modelFamilies(models)
 	for _, key := range slices.Sorted(maps.Keys(report)) {
 		window, scope, ok := usageKeyWindow(key, families)
 		if !ok {
@@ -220,15 +220,10 @@ func hasLimit(found []contracts.Limit, window contracts.LimitWindow, scope strin
 	})
 }
 
-func modelFamilies() map[string]bool {
+func modelFamilies(models []contracts.ModelSpec) map[string]bool {
 	families := make(map[string]bool)
-	specs := Models()
-	for i := range specs {
-		spec := &specs[i]
-		if spec.Route != contracts.RouteNative {
-			continue
-		}
-		rest, isClaude := strings.CutPrefix(spec.ID, claudeIDPrefix)
+	for index := range models {
+		rest, isClaude := strings.CutPrefix(models[index].Arg, claudeIDPrefix)
 		if family, _, _ := strings.Cut(rest, "-"); isClaude && family != "" {
 			families[family] = true
 		}

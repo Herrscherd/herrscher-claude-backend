@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -23,6 +24,8 @@ const (
 	nativeModelType    = "model"
 	claudeIDPrefix     = "claude-"
 	gatewayIDPrefix    = "gw-"
+
+	effortSupportedField = "supported"
 )
 
 const anthropicAPIBaseURL = "https://api.anthropic.com"
@@ -54,16 +57,53 @@ type apiCapabilities struct {
 }
 
 type apiEffort struct {
-	Supported bool        `json:"supported"`
-	Low       effortLevel `json:"low"`
-	Medium    effortLevel `json:"medium"`
-	High      effortLevel `json:"high"`
-	Xhigh     effortLevel `json:"xhigh"`
-	Max       effortLevel `json:"max"`
+	Supported bool
+	Levels    []string
 }
 
 type effortLevel struct {
 	Supported bool `json:"supported"`
+}
+
+// UnmarshalJSON reads the levels the API names, in the order it lists them.
+func (e *apiEffort) UnmarshalJSON(data []byte) error {
+	*e = apiEffort{}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	opening, err := decoder.Token()
+	if err != nil {
+		return fmt.Errorf("decode effort: %w", err)
+	}
+	if opening != json.Delim('{') {
+		return nil
+	}
+	for decoder.More() {
+		if err := e.readField(decoder); err != nil {
+			return fmt.Errorf("decode effort: %w", err)
+		}
+	}
+	return nil
+}
+
+func (e *apiEffort) readField(decoder *json.Decoder) error {
+	name, err := decoder.Token()
+	if err != nil {
+		return err
+	}
+	var value json.RawMessage
+	if err := decoder.Decode(&value); err != nil {
+		return err
+	}
+	if name == effortSupportedField {
+		return json.Unmarshal(value, &e.Supported)
+	}
+	var level effortLevel
+	if json.Unmarshal(value, &level) != nil || !level.Supported {
+		return nil
+	}
+	if text, ok := name.(string); ok {
+		e.Levels = append(e.Levels, text)
+	}
+	return nil
 }
 
 func discover(ctx context.Context, access contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
@@ -94,15 +134,18 @@ func discoverFrom(ctx context.Context, access contracts.DiscoveryAccess, client 
 	if !access.Policy.Allows(contracts.RouteNative) {
 		return specs, nil
 	}
-	key := strings.TrimSpace(access.Getenv(envAnthropicKey))
-	if key == "" {
-		return specs, nil
-	}
-	native, err := listModels(ctx, client, nativeBaseURL, key, contracts.RouteNative)
+	native, err := listNativeModels(ctx, access.Getenv, client, nativeBaseURL)
 	if err != nil {
 		return nil, err
 	}
 	return append(specs, native...), nil
+}
+
+func listNativeModels(ctx context.Context, getenv func(string) string, client *http.Client, baseURL string) ([]contracts.ModelSpec, error) {
+	if key := strings.TrimSpace(getenv(envAnthropicKey)); key != "" {
+		return listModels(ctx, client, baseURL, key, contracts.RouteNative)
+	}
+	return listCLIModels(ctx, getenv)
 }
 
 func listModels(ctx context.Context, client *http.Client, baseURL, key string, route contracts.Route) ([]contracts.ModelSpec, error) {
@@ -176,7 +219,10 @@ func decodeModelsPage(response *http.Response) (modelsPage, error) {
 }
 
 func specFromAPI(model apiModel, route contracts.Route) (contracts.ModelSpec, bool) {
-	if model.Type != nativeModelType || !strings.HasPrefix(model.ID, claudeIDPrefix) {
+	if model.Type != nativeModelType || model.ID == "" {
+		return contracts.ModelSpec{}, false
+	}
+	if route == contracts.RouteNative && !strings.HasPrefix(model.ID, claudeIDPrefix) {
 		return contracts.ModelSpec{}, false
 	}
 	if model.Lifecycle != "" && model.Lifecycle != modelsLifecycle {
@@ -200,21 +246,5 @@ func efforts(effort apiEffort) []string {
 	if !effort.Supported {
 		return nil
 	}
-	levels := []struct {
-		name      string
-		supported bool
-	}{
-		{"low", effort.Low.Supported},
-		{"medium", effort.Medium.Supported},
-		{"high", effort.High.Supported},
-		{"xhigh", effort.Xhigh.Supported},
-		{"max", effort.Max.Supported},
-	}
-	var names []string
-	for _, level := range levels {
-		if level.supported {
-			names = append(names, level.name)
-		}
-	}
-	return names
+	return effort.Levels
 }

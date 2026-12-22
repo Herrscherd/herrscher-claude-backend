@@ -60,6 +60,11 @@
     "other": "models endpoint redirected away from its own https host, the key is not resent"
   },
   {
+    "id": "models.unanswered",
+    "description": "The claude CLI answered nothing to the request that lists its models",
+    "other": "the claude cli did not answer the model list request"
+  },
+  {
     "id": "turn.failed",
     "description": "A turn the claude CLI reported as failed without saying why",
     "other": "claude reported an error"

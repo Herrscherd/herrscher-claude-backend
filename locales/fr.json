@@ -60,6 +60,11 @@
     "other": "le service de liste des modèles a redirigé hors de son hôte https, la clé n'est pas renvoyée"
   },
   {
+    "id": "models.unanswered",
+    "description": "Le CLI claude n'a rien répondu à la demande qui liste ses modèles",
+    "other": "le CLI claude n'a pas répondu à la demande de liste des modèles"
+  },
+  {
     "id": "turn.failed",
     "description": "Un tour que la CLI claude a signalé en échec sans en donner la raison",
     "other": "claude a signalé une erreur"
