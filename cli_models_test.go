@@ -7,9 +7,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
+
+const endlessListingDeadline = 30 * time.Second
 
 const cliListing = `{"type":"system","subtype":"init"}
 {"type":"control_response","response":{"subtype":"success","request_id":"list-models","response":{"models":[` +
@@ -73,11 +76,17 @@ func TestDiscoverSkipsTheLinesThatAreNotFrames(t *testing.T) {
 
 func TestDiscoverRefusesAnEndlessCLIListing(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "claude")
-	script := "#!/bin/sh\nexec cat /dev/zero\n"
+	script := "#!/bin/sh\ntrap '' PIPE\nwhile :; do cat /dev/zero; done\n"
 	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: cliEnv(binary)}); !errors.Is(err, errCLIListingTooLarge) {
+	ctx, cancel := context.WithTimeout(t.Context(), endlessListingDeadline)
+	defer cancel()
+	_, err := discover(ctx, contracts.DiscoveryAccess{Getenv: cliEnv(binary)})
+	if ctx.Err() != nil {
+		t.Fatal("the endless listing ran until the deadline")
+	}
+	if !errors.Is(err, errCLIListingTooLarge) {
 		t.Fatalf("err = %v, want errCLIListingTooLarge", err)
 	}
 }

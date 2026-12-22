@@ -33,11 +33,13 @@ var (
 type cliListingBuffer struct {
 	data     bytes.Buffer
 	exceeded bool
+	stop     context.CancelFunc
 }
 
 func (b *cliListingBuffer) Write(data []byte) (int, error) {
 	if b.data.Len()+len(data) > cliListingMaxBytes {
 		b.exceeded = true
+		b.stop()
 		return 0, errCLIListingTooLarge
 	}
 	return b.data.Write(data)
@@ -67,6 +69,8 @@ type cliModel struct {
 }
 
 func listCLIModels(ctx context.Context, getenv func(string) string) ([]contracts.ModelSpec, error) {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
 	binary := streamBase(strings.Fields(getenv(envClaudeCmd)))[0]
 	command := newGroupCommand(ctx, binary,
 		"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
@@ -75,7 +79,7 @@ func listCLIModels(ctx context.Context, getenv func(string) string) ([]contracts
 	)
 	command.Env = probeEnv(getenv)
 	command.Stdin = strings.NewReader(initializeRequest)
-	var out cliListingBuffer
+	out := cliListingBuffer{stop: stop}
 	command.Stdout = &out
 	err := runGroup(command)
 	if out.exceeded {
