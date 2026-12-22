@@ -3,8 +3,10 @@ package claude
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -59,6 +61,25 @@ func TestDiscoverRefusesACLIThatDoesNotAnswer(t *testing.T) {
 	binary := fakeClaude(t, `{}`, `{"type":"control_response","response":{"subtype":"error","request_id":"list-models"}}`)
 	if _, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: cliEnv(binary)}); !errors.Is(err, errCLIModelsUnanswered) {
 		t.Fatalf("err = %v, want errCLIModelsUnanswered", err)
+	}
+}
+
+func TestDiscoverSkipsTheLinesThatAreNotFrames(t *testing.T) {
+	binary := fakeClaude(t, `{}`, "a new version is available\n\n"+cliListing)
+	models, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: cliEnv(binary)})
+	if err != nil || len(models) != 3 {
+		t.Fatalf("models = %+v, err = %v, want the three of the listing", models, err)
+	}
+}
+
+func TestDiscoverRefusesAnEndlessCLIListing(t *testing.T) {
+	binary := filepath.Join(t.TempDir(), "claude")
+	script := "#!/bin/sh\nhead -c " + strconv.Itoa(cliListingMaxBytes+1) + " /dev/zero\n"
+	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: cliEnv(binary)}); !errors.Is(err, errCLIListingTooLarge) {
+		t.Fatalf("err = %v, want errCLIListingTooLarge", err)
 	}
 }
 

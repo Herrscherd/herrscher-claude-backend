@@ -22,9 +22,26 @@ const (
 	defaultModelAlias     = "default"
 	settingsWithoutHooks  = `{"disableAllHooks":true}`
 	controlFrameLineBreak = "\n"
+	cliListingMaxBytes    = 4 << 20
 )
 
-var errCLIModelsUnanswered = newCatalogError(i18n.English, keyModelsUnanswered, nil)
+var (
+	errCLIModelsUnanswered = newCatalogError(i18n.English, keyModelsUnanswered, nil)
+	errCLIListingTooLarge  = newCatalogError(i18n.English, keyModelsTooLarge, nil)
+)
+
+type cliListingBuffer struct {
+	data     bytes.Buffer
+	exceeded bool
+}
+
+func (b *cliListingBuffer) Write(data []byte) (int, error) {
+	if b.exceeded || b.data.Len()+len(data) > cliListingMaxBytes {
+		b.exceeded = true
+		return len(data), nil
+	}
+	return b.data.Write(data)
+}
 
 type controlFrame struct {
 	Type     string          `json:"type"`
@@ -58,12 +75,15 @@ func listCLIModels(ctx context.Context, getenv func(string) string) ([]contracts
 	)
 	command.Env = probeEnv(getenv)
 	command.Stdin = strings.NewReader(initializeRequest)
-	var out bytes.Buffer
+	var out cliListingBuffer
 	command.Stdout = &out
 	if err := runGroup(command); err != nil {
 		return nil, fmt.Errorf("list models of the claude cli: %w", errors.Join(err, ctx.Err()))
 	}
-	answer, err := initializeAnswerIn(out.Bytes())
+	if out.exceeded {
+		return nil, errCLIListingTooLarge
+	}
+	answer, err := initializeAnswerIn(out.data.Bytes())
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +92,7 @@ func listCLIModels(ctx context.Context, getenv func(string) string) ([]contracts
 
 func initializeAnswerIn(output []byte) (initializeAnswer, error) {
 	for line := range bytes.SplitSeq(output, []byte(controlFrameLineBreak)) {
-		if len(bytes.TrimSpace(line)) == 0 {
+		if !json.Valid(line) {
 			continue
 		}
 		var frame controlFrame

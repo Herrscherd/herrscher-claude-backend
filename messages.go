@@ -32,6 +32,7 @@ const (
 	keyModelsTooMany         = "models.too_many_pages"
 	keyModelsRedirect        = "models.redirect"
 	keyModelsUnanswered      = "models.unanswered"
+	keyModelsTooLarge        = "models.too_large"
 	keyTurnFailed            = "turn.failed"
 	keyTurnStreamEnded       = "turn.stream_ended"
 	keyTurnResponderClosed   = "turn.responder_closed"

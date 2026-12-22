@@ -65,6 +65,11 @@
     "other": "the claude cli did not answer the model list request"
   },
   {
+    "id": "models.too_large",
+    "description": "The claude CLI printed more than the limit while listing its models",
+    "other": "the model list of the claude cli is larger than the limit"
+  },
+  {
     "id": "turn.failed",
     "description": "A turn the claude CLI reported as failed without saying why",
     "other": "claude reported an error"

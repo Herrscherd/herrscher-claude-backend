@@ -65,6 +65,11 @@
     "other": "le CLI claude n'a pas répondu à la demande de liste des modèles"
   },
   {
+    "id": "models.too_large",
+    "description": "Le CLI claude a écrit plus que la limite en listant ses modèles",
+    "other": "la liste des modèles du CLI claude dépasse la taille limite"
+  },
+  {
     "id": "turn.failed",
     "description": "Un tour que la CLI claude a signalé en échec sans en donner la raison",
     "other": "claude a signalé une erreur"

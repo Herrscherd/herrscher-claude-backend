@@ -65,7 +65,6 @@ type effortLevel struct {
 	Supported bool `json:"supported"`
 }
 
-// UnmarshalJSON reads the levels the API names, in the order it lists them.
 func (e *apiEffort) UnmarshalJSON(data []byte) error {
 	*e = apiEffort{}
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -97,10 +96,7 @@ func (e *apiEffort) readField(decoder *json.Decoder) error {
 		return json.Unmarshal(value, &e.Supported)
 	}
 	var level effortLevel
-	if json.Unmarshal(value, &level) != nil || !level.Supported {
-		return nil
-	}
-	if text, ok := name.(string); ok {
+	if text, ok := name.(string); ok && json.Unmarshal(value, &level) == nil && level.Supported {
 		e.Levels = append(e.Levels, text)
 	}
 	return nil

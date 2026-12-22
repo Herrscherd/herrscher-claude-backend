@@ -16,8 +16,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-func noEnv(string) string { return "" }
-
 func keyEnv(key string) func(string) string {
 	return func(name string) string {
 		if name == envAnthropicKey {
