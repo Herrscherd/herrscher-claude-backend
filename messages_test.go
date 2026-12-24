@@ -19,7 +19,7 @@ const nonBreakingSpace = " "
 
 func allMessageKeys() []string {
 	return []string{
-		keySettingCmd, keySettingModel, keySettingStream, keySettingDir, keySettingKind, keySettingEnv, keySettingSkillRoot,
+		keySettingCmd, keySettingModel, keySettingStream, keySettingDir, keySettingKind, keySettingEnv, keySettingSkillRoot, keySettingLibraryRoot,
 		keyGatewayPairIncomplete,
 		keyApprovalUnreachable, keyApprovalNoTurn, keyApprovalMismatch, keyApprovalOpenFailed, keyApprovalPathTooLong, keyApprovalDirFailed,
 		keyModelsRefused, keyModelsPagination, keyModelsTooMany, keyModelsRedirect, keyModelsUnanswered,
