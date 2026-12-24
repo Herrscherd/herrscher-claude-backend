@@ -23,11 +23,14 @@ func streamBase(fields []string) []string {
 	return out
 }
 
-func withSkillRoot(base []string, root string) []string {
-	if root == "" {
-		return base
+func withAddDirs(base []string, roots ...string) []string {
+	out := append([]string{}, base...)
+	for _, root := range roots {
+		if root != "" {
+			out = append(out, "--add-dir", root)
+		}
 	}
-	return append(append([]string{}, base...), "--add-dir", root)
+	return out
 }
 
 func withMCPConfig(base []string, env map[string]string) []string {

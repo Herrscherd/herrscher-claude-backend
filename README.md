@@ -42,6 +42,15 @@ session's working directory, so it grants no file access the CLI did not
 already have. The oneshot strategy ignores the setting, since it runs `CLAUDE_CMD`
 exactly as configured and adds no flag to it.
 
+`library-root` has no environment binding either, and it is the same kind of
+setting: the host sets it to the directory where it projects the skills of its
+library for one session, and the stream strategy passes it to every spawn as
+`--add-dir <root>`, after `skill-root` when both are set. The CLI loads the
+skills under `<root>/.claude/skills` as native skills. Unlike `skill-root`, this
+root does not lie inside the working directory: the host keeps it beside its
+state, so the CLI gains read and write access to that folder for the session.
+The host alone writes into it, one folder per active skill.
+
 ## Two strategies
 
 `stream`, the default, keeps one persistent `claude` process alive per session

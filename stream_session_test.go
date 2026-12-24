@@ -79,6 +79,37 @@ func TestNewBackendAddsTheSkillRootAsOneArgument(t *testing.T) {
 	}
 }
 
+func TestNewBackendAddsTheLibraryRootAfterTheSkillRoot(t *testing.T) {
+	library := "/state/skill-library/projected"
+	backend, err := NewBackend(t.Context(), Config{Kind: "stream", Cmd: "claude", SkillRoot: "/work/.herrscher", LibraryRoot: library})
+	if err != nil {
+		t.Fatal(err)
+	}
+	responder, ok := backend.(*streamResponder)
+	if !ok {
+		t.Fatalf("backend %T, want a stream responder", backend)
+	}
+	want := []string{"claude", "--add-dir", "/work/.herrscher", "--add-dir", library}
+	if strings.Join(responder.base, "\x00") != strings.Join(want, "\x00") {
+		t.Fatalf("base %q, want %q so the library skills load beside the learned ones", responder.base, want)
+	}
+}
+
+func TestNewBackendAddsTheLibraryRootWithoutASkillRoot(t *testing.T) {
+	backend, err := NewBackend(t.Context(), Config{Kind: "stream", Cmd: "claude", LibraryRoot: "/state/skill-library/projected"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	responder, ok := backend.(*streamResponder)
+	if !ok {
+		t.Fatalf("backend %T, want a stream responder", backend)
+	}
+	want := []string{"claude", "--add-dir", "/state/skill-library/projected"}
+	if strings.Join(responder.base, "\x00") != strings.Join(want, "\x00") {
+		t.Fatalf("base %q, want %q", responder.base, want)
+	}
+}
+
 func TestNewBackendWithoutASkillRootAddsNoDirectory(t *testing.T) {
 	backend, err := NewBackend(t.Context(), Config{Kind: "stream", Cmd: "claude"})
 	if err != nil {

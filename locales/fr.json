@@ -35,6 +35,11 @@
     "other": "dossier dont l'agent charge les .claude/skills, passé en --add-dir (stream seulement) ; fourni par l'hôte"
   },
   {
+    "id": "setting.library_root",
+    "description": "Aide du réglage library-root, fourni par l'hôte",
+    "other": "dossier de la bibliothèque de skills projetée, dont l'agent charge les .claude/skills, passé en --add-dir (stream seulement) ; fourni par l'hôte"
+  },
+  {
     "id": "gateway.pair_incomplete",
     "description": "Une session refusée au lancement parce qu'une URL de base de passerelle arrive sans sa clé d'API",
     "other": "lancement refusé : la session tournerait sur l'abonnement de la machine alors qu'elle passe par la passerelle"

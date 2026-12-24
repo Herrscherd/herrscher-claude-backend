@@ -20,6 +20,7 @@ const (
 	keySettingKind           = "setting.kind"
 	keySettingEnv            = "setting.env"
 	keySettingSkillRoot      = "setting.skill_root"
+	keySettingLibraryRoot    = "setting.library_root"
 	keyGatewayPairIncomplete = "gateway.pair_incomplete"
 	keyApprovalUnreachable   = "approval.unreachable"
 	keyApprovalNoTurn        = "approval.no_turn"
