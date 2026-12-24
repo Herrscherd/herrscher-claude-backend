@@ -44,6 +44,8 @@ type Config struct {
 	Env map[string]string
 
 	SkillRoot string
+
+	LibraryRoot string
 }
 
 func resolveBackend(kind string, stream bool) string {
@@ -147,7 +149,7 @@ func NewBackend(ctx context.Context, cfg Config) (contracts.Backend, error) {
 }
 
 func configuredStreamArgv(cfg Config) []string {
-	return withMCPConfig(withSkillRoot(streamBase(strings.Fields(cfg.Cmd)), cfg.SkillRoot), cfg.Env)
+	return withMCPConfig(withAddDirs(streamBase(strings.Fields(cfg.Cmd)), cfg.SkillRoot, cfg.LibraryRoot), cfg.Env)
 }
 
 func runCmd(ctx context.Context, cmdStr string, env map[string]string, prompt contracts.Prompt) (string, error) {

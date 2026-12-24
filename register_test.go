@@ -103,3 +103,37 @@ func TestManifestDeclaresDisplayIdentity(t *testing.T) {
 	}
 	t.Fatal("claude did not self-register into contracts.Default")
 }
+
+func TestFactoryPassesTheLibraryRootToTheStreamArgv(t *testing.T) {
+	p := backendPlugin(t)
+	b, err := p.Backend(context.Background(), contracts.PluginConfig{Settings: map[string]string{
+		"kind":         "stream",
+		"cmd":          "claude",
+		"library-root": "/state/skill-library/projected",
+	}})
+	if err != nil {
+		t.Fatalf("factory: %v", err)
+	}
+	responder, ok := b.(*streamResponder)
+	if !ok {
+		t.Fatalf("backend %T, want a stream responder", b)
+	}
+	want := []string{"claude", "--add-dir", "/state/skill-library/projected"}
+	if strings.Join(responder.base, "\x00") != strings.Join(want, "\x00") {
+		t.Fatalf("base %q, want %q: the library-root setting never reached the CLI", responder.base, want)
+	}
+}
+
+func TestLibraryRootSettingHasNoEnvironmentBinding(t *testing.T) {
+	plugin := backendPlugin(t)
+	for _, setting := range plugin.Manifest.Config {
+		if setting.Key != "library-root" {
+			continue
+		}
+		if setting.Env != "" || setting.Default != "" {
+			t.Fatalf(`the "library-root" setting is bound to %q with default %q; the host alone sets it per session`, setting.Env, setting.Default)
+		}
+		return
+	}
+	t.Fatal(`the manifest declares no "library-root" setting`)
+}

@@ -35,6 +35,11 @@
     "other": "directory whose .claude/skills the agent loads, passed as --add-dir (stream only); host-supplied"
   },
   {
+    "id": "setting.library_root",
+    "description": "Help of the library-root setting",
+    "other": "directory of the projected skill library whose .claude/skills the agent loads, passed as --add-dir (stream only); host-supplied"
+  },
+  {
     "id": "gateway.pair_incomplete",
     "description": "A session refused to spawn because a gateway base URL came without its API key",
     "other": "refusing to spawn: the session would run on the machine's own subscription while being routed through the gateway"

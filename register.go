@@ -25,6 +25,7 @@ func init() {
 				{Key: "kind", Env: "CLAUDE_KIND", Help: texts.english(keySettingKind)},
 				{Key: "env", Env: "", Help: texts.english(keySettingEnv)},
 				{Key: "skill-root", Env: "", Help: texts.english(keySettingSkillRoot)},
+				{Key: "library-root", Env: "", Help: texts.english(keySettingLibraryRoot)},
 			},
 			Capabilities: contracts.Capabilities{Gate: contracts.GrainTool, Compactor: true, HistoryEditor: true},
 		},
@@ -37,14 +38,15 @@ func init() {
 		Limits:      limits,
 		Backend: func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
 			return NewBackend(ctx, Config{
-				Kind:      cfg.Get("kind"),
-				Stream:    cfg.Get("stream") != "false",
-				Cmd:       cfg.Get("cmd"),
-				Model:     cfg.Get("model"),
-				Dir:       cfg.Get("dir"),
-				ResumeID:  cfg.Get("resume"),
-				Env:       contracts.ParseEnvSetting(cfg.Get("env")),
-				SkillRoot: cfg.Get("skill-root"),
+				Kind:        cfg.Get("kind"),
+				Stream:      cfg.Get("stream") != "false",
+				Cmd:         cfg.Get("cmd"),
+				Model:       cfg.Get("model"),
+				Dir:         cfg.Get("dir"),
+				ResumeID:    cfg.Get("resume"),
+				Env:         contracts.ParseEnvSetting(cfg.Get("env")),
+				SkillRoot:   cfg.Get("skill-root"),
+				LibraryRoot: cfg.Get("library-root"),
 			})
 		},
 	})
