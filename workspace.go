@@ -8,42 +8,37 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/Herrscherd/herrscher-backend-kit/workspace"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 const (
-	mcpConfigFileName      = ".mcp.json"
-	claudeDirName          = ".claude"
-	settingsFileName       = "settings.json"
-	localSettingsFileName  = "settings.local.json"
-	instructionsFileName   = "CLAUDE.md"
-	userNotesFileName      = "USER.md"
-	userNotesImport        = "@" + userNotesFileName
-	mcpServersKey          = "mcpServers"
-	managedServersKey      = "enabledMcpjsonServers"
-	hooksKey               = "hooks"
-	typeKey                = "type"
-	commandKey             = "command"
-	timeoutKey             = "timeout"
-	hookCommandKind        = "command"
-	hookMatchAll           = "*"
-	stdioTransportName     = "stdio"
-	httpTransportName      = "http"
-	selfToolsServer        = "herrscher"
-	workspaceFileMode      = 0o600
-	workspaceDirMode       = 0o700
-	workspaceStagingSuffix = ".staging"
-	jsonNull               = "null"
-	shellSafeCharacters    = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./-_"
+	mcpConfigFileName     = ".mcp.json"
+	claudeDirName         = ".claude"
+	settingsFileName      = "settings.json"
+	localSettingsFileName = "settings.local.json"
+	instructionsFileName  = "CLAUDE.md"
+	userNotesFileName     = "USER.md"
+	userNotesImport       = "@" + userNotesFileName
+	mcpServersKey         = "mcpServers"
+	managedServersKey     = "enabledMcpjsonServers"
+	hooksKey              = "hooks"
+	typeKey               = "type"
+	commandKey            = "command"
+	timeoutKey            = "timeout"
+	hookCommandKind       = "command"
+	hookMatchAll          = "*"
+	stdioTransportName    = "stdio"
+	httpTransportName     = "http"
+	selfToolsServer       = "herrscher"
+	jsonNull              = "null"
+	shellSafeCharacters   = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./-_"
 )
 
 var (
-	// ErrWorkspaceDirEmpty reports a workspace prepared with no directory to write into.
-	ErrWorkspaceDirEmpty = errors.New("workspace directory is empty")
 	// ErrWorkspaceServer reports an MCP server that declares neither a command nor a URL.
 	ErrWorkspaceServer = errors.New("mcp server declares neither a command nor a URL")
 	// ErrWorkspaceHook reports a hook that declares no event or no command.
@@ -54,43 +49,30 @@ var (
 	ErrSettingsEventListing = errors.New("claude settings event must be a list of hook groups")
 	// ErrSettingsEnabledList reports a settings file whose enabled MCP servers value is not a list of names.
 	ErrSettingsEnabledList = errors.New("claude settings enabled MCP servers must be a list of names")
-	// ErrWorkspacePath reports a workspace file that is not a regular file, such as a link or a folder.
-	ErrWorkspacePath    = errors.New("workspace file is not a regular file")
-	errSettingsKey      = errors.New("claude settings object key is not a string")
-	errSettingsDelim    = errors.New("claude settings is not a JSON object")
-	errSettingsConflict = errors.New("claude settings already sets a key to a value the settings model does not")
+	errSettingsKey         = errors.New("claude settings object key is not a string")
+	errSettingsDelim       = errors.New("claude settings is not a JSON object")
+	errSettingsConflict    = errors.New("claude settings already sets a key to a value the settings model does not")
 )
 
 type workspacePreparer struct{}
 
-func (workspacePreparer) PrepareWorkspace(_ context.Context, workspace contracts.Workspace) error {
-	if workspace.Dir == "" {
-		return ErrWorkspaceDirEmpty
-	}
-	if err := os.MkdirAll(workspace.Dir, workspaceDirMode); err != nil {
-		return err
-	}
-	root, err := os.OpenRoot(workspace.Dir)
-	if err != nil {
-		return err
-	}
-	if err := writeWorkspaceFiles(root, workspace); err != nil {
-		return errors.Join(err, root.Close())
-	}
-	return root.Close()
+func (workspacePreparer) PrepareWorkspace(_ context.Context, session contracts.Workspace) error {
+	return workspace.Prepare(session.Dir, func(root *os.Root) error {
+		return writeWorkspaceFiles(root, session)
+	})
 }
 
-func writeWorkspaceFiles(root *os.Root, workspace contracts.Workspace) error {
-	if err := writeMCPConfig(root, workspace); err != nil {
+func writeWorkspaceFiles(root *os.Root, session contracts.Workspace) error {
+	if err := writeMCPConfig(root, session); err != nil {
 		return fmt.Errorf("mcp config: %w", err)
 	}
-	if err := writeSettings(root, workspace); err != nil {
+	if err := writeSettings(root, session); err != nil {
 		return fmt.Errorf("settings: %w", err)
 	}
-	if err := writeLocalSettings(root, workspace); err != nil {
+	if err := writeLocalSettings(root, session); err != nil {
 		return fmt.Errorf("local settings: %w", err)
 	}
-	if err := writeInstructions(root, workspace.Instructions); err != nil {
+	if err := writeInstructions(root, session.Instructions); err != nil {
 		return fmt.Errorf("instructions: %w", err)
 	}
 	return nil
@@ -109,10 +91,10 @@ type mcpEntry struct {
 	Headers map[string]string `json:"headers,omitempty"`
 }
 
-func writeMCPConfig(root *os.Root, workspace contracts.Workspace) error {
-	servers := make(map[string]mcpEntry, len(workspace.Servers))
-	for idx := range workspace.Servers {
-		server := &workspace.Servers[idx]
+func writeMCPConfig(root *os.Root, session contracts.Workspace) error {
+	servers := make(map[string]mcpEntry, len(session.Servers))
+	for idx := range session.Servers {
+		server := &session.Servers[idx]
 		if server.Disabled || server.OAuth {
 			continue
 		}
@@ -240,7 +222,7 @@ func writeObjectFile(root *os.Root, relative string, settings object) error {
 	if err := json.Indent(&indented, compact, "", "  "); err != nil {
 		return err
 	}
-	return writeWorkspaceFile(root, relative, append(indented.Bytes(), '\n'))
+	return workspace.WriteFile(root, relative, append(indented.Bytes(), '\n'))
 }
 
 func encodeObject(members object) (json.RawMessage, error) {
@@ -277,49 +259,7 @@ func writeJSONFile(root *os.Root, relative string, value any) error {
 	if err := encoder.Encode(value); err != nil {
 		return err
 	}
-	return writeWorkspaceFile(root, relative, buffer.Bytes())
-}
-
-func writeWorkspaceFile(root *os.Root, relative string, content []byte) error {
-	if err := root.MkdirAll(filepath.Dir(relative), workspaceDirMode); err != nil {
-		return err
-	}
-	if err := refuseNonRegular(root, relative); err != nil {
-		return err
-	}
-	staged := relative + workspaceStagingSuffix
-	if err := root.Remove(staged); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	if err := writeStagedFile(root, staged, content); err != nil {
-		return errors.Join(err, root.Remove(staged))
-	}
-	return root.Rename(staged, relative)
-}
-
-func refuseNonRegular(root *os.Root, relative string) error {
-	info, err := root.Lstat(relative)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if !info.Mode().IsRegular() {
-		return fmt.Errorf("%s: %w", relative, ErrWorkspacePath)
-	}
-	return nil
-}
-
-func writeStagedFile(root *os.Root, staged string, content []byte) error {
-	file, err := root.OpenFile(staged, os.O_WRONLY|os.O_CREATE|os.O_EXCL, workspaceFileMode)
-	if err != nil {
-		return err
-	}
-	if _, err := file.Write(content); err != nil {
-		return errors.Join(err, file.Close())
-	}
-	return file.Close()
+	return workspace.WriteFile(root, relative, buffer.Bytes())
 }
 
 func shellJoin(argv []string) string {

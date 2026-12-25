@@ -25,7 +25,7 @@ func prepareWorkspace(workspace contracts.Workspace) error {
 
 func mustWrite(t *testing.T, path, content string, mode os.FileMode) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), workspaceDirMode); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte(content), mode); err != nil {
@@ -103,8 +103,8 @@ func TestWorkspaceTightensTheModeOfAnExistingMCPConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != workspaceFileMode {
-		t.Fatalf("mode = %v, want %v", info.Mode().Perm(), os.FileMode(workspaceFileMode))
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("mode = %v, want %v", info.Mode().Perm(), os.FileMode(0o600))
 	}
 }
 
@@ -183,8 +183,8 @@ func TestWorkspaceNeverWritesIntoAnExistingFileOfAnotherMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != workspaceFileMode {
-		t.Fatalf("mode = %v, want %v", info.Mode().Perm(), os.FileMode(workspaceFileMode))
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("mode = %v, want %v", info.Mode().Perm(), os.FileMode(0o600))
 	}
 }
 
