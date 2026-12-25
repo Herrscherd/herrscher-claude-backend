@@ -69,16 +69,42 @@ type cliModel struct {
 }
 
 func listCLIModels(ctx context.Context, getenv func(string) string) ([]contracts.ModelSpec, error) {
-	ctx, stop := context.WithCancel(ctx)
-	defer stop()
-	binary := streamBase(strings.Fields(getenv(envClaudeCmd)))[0]
-	command := newGroupCommand(ctx, binary,
+	output, err := readCLI(ctx, getenv, initializeRequest,
 		"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--tools", "", "--strict-mcp-config", "--no-session-persistence",
 		"--settings", settingsWithoutHooks,
 	)
+	if errors.Is(err, errCLIListingTooLarge) {
+		return nil, err
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list models of the claude cli: %w", err)
+	}
+	answer, err := initializeAnswerIn(output)
+	if err != nil {
+		return nil, err
+	}
+	return specsFromCLI(answer.Models), nil
+}
+
+func isCLISignedOut(ctx context.Context, getenv func(string) string) (bool, error) {
+	output, runErr := readCLI(ctx, getenv, "", "auth", "status")
+	if errors.Is(runErr, errCLIListingTooLarge) {
+		return false, runErr
+	}
+	signedIn, err := loginStatus{}.SignedIn(output)
+	if err != nil {
+		return false, fmt.Errorf("read the login of the claude cli: %w", errors.Join(runErr, err))
+	}
+	return !signedIn, nil
+}
+
+func readCLI(ctx context.Context, getenv func(string) string, stdin string, args ...string) ([]byte, error) {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	command := newGroupCommand(ctx, streamBase(strings.Fields(getenv(envClaudeCmd)))[0], args...)
 	command.Env = probeEnv(getenv)
-	command.Stdin = strings.NewReader(initializeRequest)
+	command.Stdin = strings.NewReader(stdin)
 	out := cliListingBuffer{stop: stop}
 	command.Stdout = &out
 	err := runGroup(command)
@@ -86,13 +112,9 @@ func listCLIModels(ctx context.Context, getenv func(string) string) ([]contracts
 		return nil, errCLIListingTooLarge
 	}
 	if err != nil {
-		return nil, fmt.Errorf("list models of the claude cli: %w", errors.Join(err, ctx.Err()))
+		return out.data.Bytes(), errors.Join(err, ctx.Err())
 	}
-	answer, err := initializeAnswerIn(out.data.Bytes())
-	if err != nil {
-		return nil, err
-	}
-	return specsFromCLI(answer.Models), nil
+	return out.data.Bytes(), nil
 }
 
 func initializeAnswerIn(output []byte) (initializeAnswer, error) {
