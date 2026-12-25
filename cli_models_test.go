@@ -2,6 +2,7 @@ package claude
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -134,6 +135,9 @@ func TestDiscoverNamesAMissingCLI(t *testing.T) {
 	_, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: cliEnv("herrscher-no-such-claude")})
 	if !errors.Is(err, exec.ErrNotFound) {
 		t.Fatalf("err = %v, want exec.ErrNotFound", err)
+	}
+	if _, isParse := errors.AsType[*json.SyntaxError](err); isParse {
+		t.Fatalf("err = %v, want no parse error of an output that was never printed", err)
 	}
 	if _, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: cliEnv(filepath.Join(t.TempDir(), "claude"))}); err == nil {
 		t.Fatal("a missing binary lists no error")

@@ -92,6 +92,9 @@ func isCLISignedOut(ctx context.Context, getenv func(string) string) (bool, erro
 	if errors.Is(runErr, errCLIListingTooLarge) {
 		return false, runErr
 	}
+	if runErr != nil && len(bytes.TrimSpace(output)) == 0 {
+		return false, fmt.Errorf("read the login of the claude cli: %w", runErr)
+	}
 	signedIn, err := loginStatus{}.SignedIn(output)
 	if err != nil {
 		return false, fmt.Errorf("read the login of the claude cli: %w", errors.Join(runErr, err))
