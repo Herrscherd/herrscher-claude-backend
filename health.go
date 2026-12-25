@@ -42,10 +42,6 @@ func probeEnvNames() []string {
 	}
 }
 
-type authStatus struct {
-	LoggedIn bool `json:"loggedIn"`
-}
-
 type probeTurn struct {
 	IsError        bool   `json:"is_error"`
 	APIErrorStatus int    `json:"api_error_status"`

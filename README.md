@@ -413,11 +413,15 @@ No model is written in this module: `Discover` asks what is served now, so a
 model Anthropic releases appears without a release of the backend.
 
 - With `ANTHROPIC_API_KEY`, the native models come from `/v1/models`.
-- Without it, they come from the claude CLI. The backend starts it in
-  `stream-json` mode, sends one `initialize` control request and reads the
-  models of the answer, which are the ones of the signed-in account. It starts
-  no turn, no hook, no MCP server and keeps no session. The answer also names
-  the account: it is never logged nor kept.
+- Without it, they come from the claude CLI. The backend asks `claude auth
+  status` first: a CLI without an account prints a built-in list, so `Discover`
+  answers `contracts.ErrSignedOut` instead. When a gateway already listed its
+  models, those are returned alone and without an error. A status that cannot be
+  read fails the discovery. The backend then starts the CLI in `stream-json`
+  mode, sends one `initialize` control request and reads the models of the
+  answer, which are the ones of the signed-in account. It starts no turn, no
+  hook, no MCP server and keeps no session. The answer also names the account:
+  it is never logged nor kept.
 - With a gateway pair, the gateway models come from its `/v1/models`, with the
   `gw-` prefix on their `ID`. Every model the gateway serves is listed, whatever
   its vendor.

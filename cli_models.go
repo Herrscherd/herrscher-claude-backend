@@ -56,34 +56,48 @@ type cliModel struct {
 }
 
 func listCLIModels(ctx context.Context, getenv func(string) string) ([]contracts.ModelSpec, error) {
-	argv := []string{
-		streamBase(strings.Fields(getenv(envClaudeCmd)))[0],
+	output, err := readCLI(ctx, getenv, initializeRequest,
 		"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--tools", "", "--strict-mcp-config", "--no-session-persistence",
 		"--settings", settingsWithoutHooks,
-	}
-	listing, err := runCLIListing(ctx, child.Command{Argv: argv, Env: probeEnv(getenv)})
+	)
 	if errors.Is(err, errCLIListingTooLarge) {
-		return nil, errCLIListingTooLarge
+		return nil, err
 	}
 	if err != nil {
-		return nil, fmt.Errorf("list models of the claude cli: %w", errors.Join(err, ctx.Err()))
+		return nil, fmt.Errorf("list models of the claude cli: %w", err)
 	}
-	answer, err := initializeAnswerIn(listing)
+	answer, err := initializeAnswerIn(output)
 	if err != nil {
 		return nil, err
 	}
 	return specsFromCLI(answer.Models), nil
 }
 
-func runCLIListing(ctx context.Context, command child.Command) ([]byte, error) {
-	run, err := command.Start(ctx, initializeRequest, nil)
+func isCLISignedOut(ctx context.Context, getenv func(string) string) (bool, error) {
+	output, runErr := readCLI(ctx, getenv, "", "auth", "status")
+	if errors.Is(runErr, errCLIListingTooLarge) {
+		return false, runErr
+	}
+	if runErr != nil && len(bytes.TrimSpace(output)) == 0 {
+		return false, fmt.Errorf("read the login of the claude cli: %w", runErr)
+	}
+	signedIn, err := loginStatus{}.SignedIn(output)
+	if err != nil {
+		return false, fmt.Errorf("read the login of the claude cli: %w", errors.Join(runErr, err))
+	}
+	return !signedIn, nil
+}
+
+func readCLI(ctx context.Context, getenv func(string) string, stdin string, args ...string) ([]byte, error) {
+	binary := streamBase(strings.Fields(getenv(envClaudeCmd)))[0]
+	run, err := child.Command{Argv: append([]string{binary}, args...), Env: probeEnv(getenv)}.Start(ctx, stdin, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer run.Stop()
-	listing, readErr := child.Read(run, readCLIListing)
-	return listing, errors.Join(child.IgnoreCut(readErr), run.Wait())
+	output, readErr := child.Read(run, readCLIListing)
+	return output, errors.Join(child.IgnoreCut(readErr), run.Wait())
 }
 
 func readCLIListing(output io.Reader) ([]byte, error) {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -131,6 +132,9 @@ func discoverFrom(ctx context.Context, access contracts.DiscoveryAccess, client 
 		return specs, nil
 	}
 	native, err := listNativeModels(ctx, access.Getenv, client, nativeBaseURL)
+	if errors.Is(err, contracts.ErrSignedOut) && len(specs) > 0 {
+		return specs, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -140,6 +144,13 @@ func discoverFrom(ctx context.Context, access contracts.DiscoveryAccess, client 
 func listNativeModels(ctx context.Context, getenv func(string) string, client *http.Client, baseURL string) ([]contracts.ModelSpec, error) {
 	if key := strings.TrimSpace(getenv(envAnthropicKey)); key != "" {
 		return listModels(ctx, client, baseURL, key, contracts.RouteNative)
+	}
+	signedOut, err := isCLISignedOut(ctx, getenv)
+	if err != nil {
+		return nil, err
+	}
+	if signedOut {
+		return nil, contracts.ErrSignedOut
 	}
 	return listCLIModels(ctx, getenv)
 }
