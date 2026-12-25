@@ -8,6 +8,7 @@ import (
 func TestOAuthChildReadsTheHomeConfigNotTheInheritedOne(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv(configDirVar, "/leaked/config")
 
 	dir, err := configDir(map[string]string{oauthEnvName: "oauth-token"})

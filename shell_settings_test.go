@@ -1,13 +1,18 @@
 package claude
 
 import (
+	"path/filepath"
 	"slices"
 	"testing"
 )
 
 func TestShellSettingsFilesCoverTheProjectAndTheHome(t *testing.T) {
 	got := shellSettings{}.Files("/work/agent", "/home/op")
-	want := []string{"/work/agent/.claude/settings.json", "/work/agent/.claude/settings.local.json", "/home/op/.claude/settings.json"}
+	want := []string{
+		filepath.FromSlash("/work/agent/.claude/settings.json"),
+		filepath.FromSlash("/work/agent/.claude/settings.local.json"),
+		filepath.FromSlash("/home/op/.claude/settings.json"),
+	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("Files = %q, want %q", got, want)
 	}

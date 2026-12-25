@@ -1,9 +1,12 @@
 package claude
 
-import "testing"
+import (
+	"path/filepath"
+	"testing"
+)
 
 func TestConversationFileIsTheProjectTranscript(t *testing.T) {
-	if got, want := (conversationFormat{}).File("/work/tree.1", "tok"), "-work-tree-1/tok.jsonl"; got != want {
+	if got, want := (conversationFormat{}).File("/work/tree.1", "tok"), filepath.Join("-work-tree-1", "tok.jsonl"); got != want {
 		t.Fatalf("File = %q, want %q", got, want)
 	}
 }

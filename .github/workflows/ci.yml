@@ -42,4 +42,9 @@ jobs:
           HERRSCHERD_READ_TOKEN: ${{ secrets.HERRSCHERD_READ_TOKEN }}
         run: git config --global url."https://x-access-token:${HERRSCHERD_READ_TOKEN}@github.com/Herrscherd/".insteadOf "https://github.com/Herrscherd/"
       - name: Backend on Windows
-        run: go test -race .
+        shell: bash
+        run: |
+          approval_socket='Approval(Allow|AskerContext|Close|Denied|Directory|Relay|SocketDirChooses)|Askerless|BareSession|ClosedRelay|CompactWith(out)?Asker|DeletedWorkDir|FailedLaunch|OneShotRemoves|OneShotWith|OpenApprovalRelay|Relay(Clears|CloseRemoves|Denies|Env|Forwards|Keeps)|RequirePrivateDirAccepts|ResumeIDWithDash'
+          shell_cli='BackendConfigCarries|ConfigFields|Discover(Reads|Refuses(ACLI|AnEndless)|Skips)|ErrorResultAfterInit|FactoryCarries|GatewaySpawn|HookLine|InitLine|NativeSpawn|OAuthChild(Loses|Overlay)|OneShotDelivers|Probe(Deep|LoggedIn|NotLoggedIn)|RefusalBefore|Respond(DoesNotResendAPrompt|Resends)|RunCmd|StreamSessionCloseAfterNormal|TurnAfterADeath|WithoutOAuth'
+          unix_files='ReadHistoryFindsATranscriptUnder|Workspace(NeverWrites|Tightens)'
+          go test -race -skip "^Test($approval_socket|$shell_cli|$unix_files)" .

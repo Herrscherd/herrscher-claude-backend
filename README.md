@@ -357,15 +357,16 @@ bound session stays bound, and a visible failure is preferred to a silent
 refusal.
 
 The socket file must exist before the claude process starts with it. The socket
-path must fit the socket limit of the system: 108 bytes on Linux and Windows, 104
+path must fit the socket limit of the system: 108 bytes on Linux, 104
 on the other Unix systems. The path is the `herrscher-approval-` directory and
 `approval.sock`, which add 44 bytes to `TMPDIR`. A relative `TMPDIR` is first made
 absolute against the working directory of the backend, so the path that the claude
 process receives in `HERRSCHER_APPROVAL_SOCKET` never depends on the directory the
 claude process runs in. When the absolute `TMPDIR` is too long for
 that limit, the socket directory is created under `/tmp` instead, with the same
-mode 0700, and the socket lives there. On Windows there is no fallback, so a
-`TMPDIR` too long for the limit fails the turn. A relative `TMPDIR` whose working directory has been deleted cannot be made absolute, so it gives the same `approval.dir_failed` error as an unusable directory. If even `/tmp` cannot hold the
+mode 0700, and the socket lives there. The approval socket needs a Unix system: on
+Windows a turn that carries an approval channel fails with `approval.open_failed`
+before any claude process starts. A relative `TMPDIR` whose working directory has been deleted cannot be made absolute, so it gives the same `approval.dir_failed` error as an unusable directory. If even `/tmp` cannot hold the
 path, the turn fails before any claude process is launched, with a
 message in its language (`approval.path_too_long` in the catalog) that asks for a
 shorter `TMPDIR`, and the sentinel `ErrApprovalSocketPathTooLong` stays wrapped
@@ -609,3 +610,10 @@ Go 1.27.0, depending only on `herrscher-contracts` and
   `plugins/backend`
 - [contracts](https://github.com/Herrscherd/herrscher-contracts), for the port
   signatures
+
+## Windows CI
+
+The Windows job runs every test except the ones that need a Unix system: the
+approval socket, the fake `claude` written as a shell script, and file modes or
+names Windows does not have. A new test runs on Windows unless its name matches
+one of the three lists in `.github/workflows/ci.yml`.
