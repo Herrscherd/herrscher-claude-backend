@@ -3,6 +3,7 @@ package claude
 import (
 	"context"
 
+	"github.com/Herrscherd/herrscher-backend-kit/assets"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -31,8 +32,8 @@ func init() {
 		},
 		Declaration: backendDeclaration(),
 		Setup:       setupDeclaration(),
-		Catalog:     setupCatalog{},
-		UI:          uiFolder{},
+		Catalog:     assets.Folder{Files: setupFiles, Name: "setup"},
+		UI:          assets.Folder{Files: uiFiles, Name: "ui"},
 		Discover:    discover,
 		Probe:       probe,
 		Limits:      limits,

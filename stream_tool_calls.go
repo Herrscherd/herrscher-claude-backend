@@ -8,16 +8,9 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-const (
-	maxOpenToolCalls  = 256
-	maxSeenToolCalls  = 4096
-	maxToolErrorRunes = 200
-	maxCallIDBytes    = 256
-	maxToolNameBytes  = 256
-)
+const maxToolErrorRunes = 200
 
 const (
-	boundMessage         = "tool calls reach a bound of the turn, later starts carry no lifecycle"
 	flagMessage          = "tool_result is_error is not a boolean, its call keeps only its start"
 	unclaimedTaskMessage = "a Task has an ID the turn cannot record or already holds, it starts no subagent"
 )
@@ -34,58 +27,20 @@ func (w *onceWarning) claim() bool {
 	return true
 }
 
-func warnBoundOnce(gate *onceWarning, name string, limit int) {
-	if gate.claim() {
-		slog.Warn(boundMessage, "bound", name, "limit", limit)
-	}
-}
-
 func (p *turnParser) toolStart(block contentBlock) contracts.BackendEvent {
 	detail := toolDetail(block.Input)
 	event := contracts.BackendEvent{Kind: contracts.BackendKindTool, Tool: block.Name, Detail: detail}
-	reserved := p.reserveCallID(block.ID)
-	if !reserved || !openableToolName(block.Name) {
-		return event
+	if p.calls.Begin(block.ID, block.Name) {
+		event.ToolCall = &contracts.ToolCall{ID: block.ID, Tool: block.Name, Detail: detail, State: contracts.ToolCallStarted}
 	}
-	if len(p.openCalls) >= maxOpenToolCalls {
-		warnBoundOnce(&p.openBound, "max_open", maxOpenToolCalls)
-		return event
-	}
-	event.ToolCall = &contracts.ToolCall{ID: block.ID, Tool: block.Name, Detail: detail, State: contracts.ToolCallStarted}
-	p.openCalls[block.ID] = block.Name
 	return event
 }
 
-func openableToolName(name string) bool {
-	return name != "" && len(name) <= maxToolNameBytes
-}
-
-func (p *turnParser) callIDSeen(callID string) bool {
-	_, seen := p.seenCalls[callID]
-	return seen
-}
-
-func (p *turnParser) reserveCallID(callID string) bool {
-	if callID == "" || len(callID) > maxCallIDBytes {
-		return false
-	}
-	if p.callIDSeen(callID) {
-		return false
-	}
-	if len(p.seenCalls) >= maxSeenToolCalls {
-		warnBoundOnce(&p.seenBound, "max_seen", maxSeenToolCalls)
-		return false
-	}
-	p.seenCalls[callID] = struct{}{}
-	return true
-}
-
 func (p *turnParser) toolFinish(block toolResultBlock) (contracts.BackendEvent, bool) {
-	tool, open := p.openCalls[block.ToolUseID]
+	tool, open := p.calls.Finish(block.ToolUseID)
 	if !open {
 		return contracts.BackendEvent{}, false
 	}
-	delete(p.openCalls, block.ToolUseID)
 	if block.IsError.malformed {
 		if p.flagWarning.claim() {
 			slog.Warn(flagMessage)

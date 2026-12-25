@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -55,15 +56,15 @@ func TestErrorFlagDecidesTheStateOfTheClosedCall(t *testing.T) {
 
 func TestNonBooleanErrorFlagFreesItsOpenSlot(t *testing.T) {
 	var lines []string
-	for i := range maxOpenToolCalls {
+	for i := range toolcall.MaxOpen {
 		lines = append(lines, bashStartWithID(callID(i)))
 	}
-	lines = append(lines, resultWithErrorFlag(callID(0), `"true"`), bashStartWithID(callID(maxOpenToolCalls)))
+	lines = append(lines, resultWithErrorFlag(callID(0), `"true"`), bashStartWithID(callID(toolcall.MaxOpen)))
 	got := collectLines(t, lines...)
-	if len(got) != maxOpenToolCalls+1 {
-		t.Fatalf("want %d events, got %d", maxOpenToolCalls+1, len(got))
+	if len(got) != toolcall.MaxOpen+1 {
+		t.Fatalf("want %d events, got %d", toolcall.MaxOpen+1, len(got))
 	}
-	if last := got[len(got)-1]; last.ToolCall == nil || last.ToolCall.ID != callID(maxOpenToolCalls) {
+	if last := got[len(got)-1]; last.ToolCall == nil || last.ToolCall.ID != callID(toolcall.MaxOpen) {
 		t.Fatalf("the start after the freed slot = %+v, want a call", last)
 	}
 }

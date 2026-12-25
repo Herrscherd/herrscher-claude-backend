@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 )
 
 type readLine struct {
@@ -21,29 +23,11 @@ const lineReadBufferBytes = 4 << 10
 var ErrStreamLineTooLong = errors.New("claude stream line exceeds the size limit")
 
 func readBoundedLine(reader *bufio.Reader) ([]byte, error) {
-	var line []byte
-	for {
-		chunk, err := reader.ReadSlice('\n')
-		if len(line)+len(chunk) > maxStreamLineBytes {
-			return nil, fmt.Errorf("%w: no line end within %d bytes", ErrStreamLineTooLong, maxStreamLineBytes)
-		}
-		line = appendWithinBound(line, chunk)
-		if !errors.Is(err, bufio.ErrBufferFull) {
-			return line, err
-		}
+	line, err := child.ReadLine(reader, maxStreamLineBytes)
+	if errors.Is(err, child.ErrLineTooLong) {
+		return nil, fmt.Errorf("%w: no line end within %d bytes", ErrStreamLineTooLong, maxStreamLineBytes)
 	}
-}
-
-const lineGrowthFactor = 2
-
-func appendWithinBound(line, chunk []byte) []byte {
-	need := len(line) + len(chunk)
-	if need > cap(line) {
-		grown := make([]byte, len(line), min(max(lineGrowthFactor*cap(line), need), maxStreamLineBytes))
-		copy(grown, line)
-		line = grown
-	}
-	return append(line, chunk...)
+	return line, err
 }
 
 func startLineReader(source io.Reader, done <-chan struct{}) chan readLine {

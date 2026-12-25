@@ -7,13 +7,18 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"slices"
 	"strings"
+	"time"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
+
+const outputGrace = time.Second
 
 var (
 	// ErrGatewayPairIncomplete reports a gateway base URL injected without its API key.
@@ -154,14 +159,25 @@ func configuredStreamArgv(cfg Config) []string {
 
 func runCmd(ctx context.Context, cmdStr string, env map[string]string, prompt contracts.Prompt) (string, error) {
 	fields := withMCPConfig(strings.Fields(cmdStr), env)
-	cmd := newGroupCommand(ctx, fields[0], fields[1:]...)
+	cmd := child.Command{Argv: fields, Env: spawnEnv(os.Environ(), env)}.Cmd(ctx)
+	cmd.WaitDelay = outputGrace
 	cmd.Stdin = strings.NewReader(turnContent(prompt))
-	cmd.Env = spawnEnv(os.Environ(), env)
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out
-	if err := runGroup(cmd); err != nil {
+	if err := runWithoutLeftovers(cmd); err != nil {
 		return out.String(), fmt.Errorf("oneshot backend %q: %w", fields[0], err)
 	}
 	return out.String(), nil
+}
+
+func runWithoutLeftovers(cmd *exec.Cmd) error {
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	waitErr := cmd.Wait()
+	if errors.Is(waitErr, exec.ErrWaitDelay) {
+		waitErr = nil
+	}
+	return errors.Join(waitErr, cmd.Cancel())
 }

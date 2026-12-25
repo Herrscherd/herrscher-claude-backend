@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -66,9 +67,8 @@ func streamArgv(base []string, model, resumeID string) []string {
 func startStreamSession(ctx context.Context, base []string, model, resumeID, dir string, env map[string]string) (*streamSession, error) {
 	resumeID = usableResumeID(resumeID)
 	argv := streamArgv(base, model, resumeID)
-	cmd := newGroupCommand(ctx, argv[0], argv[1:]...)
-	cmd.Dir = dir
-	cmd.Env = spawnEnv(os.Environ(), env)
+	cmd := child.Command{Argv: argv, Dir: dir, Env: spawnEnv(os.Environ(), env)}.Cmd(ctx)
+	cmd.WaitDelay = outputGrace
 	cmd.Stderr = os.Stderr
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -136,13 +136,9 @@ func (s *streamSession) Close() error {
 }
 
 func killAndReap(cmd *exec.Cmd) error {
-	killErr := killGroup(cmd)
-	killed := killErr == nil
-	if errors.Is(killErr, os.ErrProcessDone) {
-		killErr = nil
-	}
+	killErr := cmd.Cancel()
 	waitErr := cmd.Wait()
-	if _, isExitErr := errors.AsType[*exec.ExitError](waitErr); isExitErr && killed {
+	if _, isExitErr := errors.AsType[*exec.ExitError](waitErr); isExitErr && killErr == nil {
 		waitErr = nil
 	}
 	return errors.Join(killErr, waitErr)

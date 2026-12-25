@@ -1,7 +1,6 @@
 package claude
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
+	"github.com/Herrscherd/herrscher-backend-kit/health"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -75,15 +76,13 @@ func probe(ctx context.Context, access contracts.ProbeAccess) contracts.ProbeRep
 			return failedTurnReport(turn, access.Account)
 		}
 	}
-	return contracts.ProbeReport{State: contracts.HealthOK, Latency: time.Since(started), Detail: contracts.Notice{Code: contracts.CodeHealthConnected}}
+	report := health.Connected()
+	report.Latency = time.Since(started)
+	return report
 }
 
 func probeBinary(config contracts.PluginConfig) string {
 	return streamBase(strings.Fields(config.Get("cmd")))[0]
-}
-
-func probeArgv(binary string, args ...string) []string {
-	return append([]string{binary}, args...)
 }
 
 func probeEnv(getenv func(string) string) []string {
@@ -124,20 +123,15 @@ func deepProbeArgs(model string) []string {
 }
 
 func runProbeCommand(ctx context.Context, env []string, into any, binary string, args ...string) (contracts.ProbeReport, bool) {
-	argv := probeArgv(binary, args...)
-	command := newGroupCommand(ctx, argv[0], argv[1:]...)
-	command.Env = env
-	var out bytes.Buffer
-	command.Stdout = &out
-	runErr := runGroup(command)
+	output, runErr := child.Command{Argv: append([]string{binary}, args...), Env: env}.Capture(ctx, "", child.CaptureLimit)
 	if ctx.Err() != nil {
-		return unreachable(contracts.HealthDegraded, reasonTimeout), false
+		return health.Unreachable(contracts.HealthDegraded, reasonTimeout), false
 	}
 	if errors.Is(runErr, exec.ErrNotFound) || errors.Is(runErr, fs.ErrNotExist) {
-		return unreachable(contracts.HealthDown, reasonCLINotFound), false
+		return health.Unreachable(contracts.HealthDown, reasonCLINotFound), false
 	}
-	if err := json.Unmarshal(out.Bytes(), into); err != nil {
-		return unreachable(contracts.HealthDown, reasonUnreadable), false
+	if err := json.Unmarshal([]byte(output.Stdout), into); err != nil {
+		return health.Unreachable(contracts.HealthDown, reasonUnreadable), false
 	}
 	return contracts.ProbeReport{}, true
 }
@@ -149,13 +143,9 @@ func failedTurnReport(turn probeTurn, account contracts.ProfileName) contracts.P
 	case turn.APIErrorStatus == http.StatusUnauthorized || turn.APIErrorStatus == http.StatusForbidden:
 		return contracts.ProbeReport{State: contracts.HealthDown, Detail: contracts.Notice{Code: contracts.CodeHealthCredentialsRefused}, Remedy: loginRemedy(account)}
 	case turn.APIErrorStatus >= http.StatusInternalServerError:
-		return unreachable(contracts.HealthDegraded, reasonHTTPPrefix+strconv.Itoa(turn.APIErrorStatus))
+		return health.Unreachable(contracts.HealthDegraded, reasonHTTPPrefix+strconv.Itoa(turn.APIErrorStatus))
 	case turn.APIErrorStatus > 0:
-		return unreachable(contracts.HealthDown, reasonHTTPPrefix+strconv.Itoa(turn.APIErrorStatus))
+		return health.Unreachable(contracts.HealthDown, reasonHTTPPrefix+strconv.Itoa(turn.APIErrorStatus))
 	}
-	return unreachable(contracts.HealthDown, reasonTurnFailed)
-}
-
-func unreachable(state contracts.HealthState, reason string) contracts.ProbeReport {
-	return contracts.ProbeReport{State: state, Detail: contracts.Notice{Code: contracts.CodeHealthUnreachable, Args: []contracts.Arg{contracts.Text("Reason", reason)}}}
+	return health.Unreachable(contracts.HealthDown, reasonTurnFailed)
 }

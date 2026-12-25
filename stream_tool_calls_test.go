@@ -9,6 +9,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -294,16 +295,16 @@ func TestResultOfACallStartedBeforeAResetEmitsNothing(t *testing.T) {
 
 func TestCallBeyondTheOpenBoundEmitsNoToolCall(t *testing.T) {
 	var lines []string
-	for i := range maxOpenToolCalls + 1 {
+	for i := range toolcall.MaxOpen + 1 {
 		lines = append(lines, bashStartWithID(callID(i)))
 	}
-	for i := range maxOpenToolCalls + 1 {
+	for i := range toolcall.MaxOpen + 1 {
 		lines = append(lines, bashResultWithID(callID(i)))
 	}
 	got := collectLines(t, lines...)
-	const overflow = maxOpenToolCalls
-	if len(got) != 2*maxOpenToolCalls+1 {
-		t.Fatalf("want %d events (256 starts, one plain tool event, 256 dones), got %d", 2*maxOpenToolCalls+1, len(got))
+	const overflow = toolcall.MaxOpen
+	if len(got) != 2*toolcall.MaxOpen+1 {
+		t.Fatalf("want %d events (256 starts, one plain tool event, 256 dones), got %d", 2*toolcall.MaxOpen+1, len(got))
 	}
 	want := contracts.BackendEvent{Kind: contracts.BackendKindTool, Tool: "Bash", Detail: "x"}
 	if !sameEvent(t, got[overflow], want) {
@@ -323,16 +324,16 @@ func TestCallBeyondTheOpenBoundEmitsNoToolCall(t *testing.T) {
 
 func TestRepeatedIDBeyondTheOpenBoundNeverStarts(t *testing.T) {
 	var lines []string
-	for i := range maxOpenToolCalls {
+	for i := range toolcall.MaxOpen {
 		lines = append(lines, bashStartWithID(callID(i)))
 	}
-	overflowID := callID(maxOpenToolCalls)
+	overflowID := callID(toolcall.MaxOpen)
 	lines = append(lines, bashStartWithID(overflowID), bashStartWithID(overflowID))
 	got := collectLines(t, lines...)
-	if len(got) != maxOpenToolCalls+2 {
-		t.Fatalf("want %d events, got %d", maxOpenToolCalls+2, len(got))
+	if len(got) != toolcall.MaxOpen+2 {
+		t.Fatalf("want %d events, got %d", toolcall.MaxOpen+2, len(got))
 	}
-	for i, ev := range got[maxOpenToolCalls:] {
+	for i, ev := range got[toolcall.MaxOpen:] {
 		if ev.Kind != contracts.BackendKindTool || ev.ToolCall != nil {
 			t.Fatalf("start %d beyond the bound = %+v, want a plain tool event", i, ev)
 		}
@@ -343,29 +344,29 @@ func TestRepeatedIDBeyondTheOpenBoundNeverStarts(t *testing.T) {
 			starts++
 		}
 	}
-	if starts != maxOpenToolCalls {
-		t.Fatalf("starts = %d, want %d: an ID beyond the bound must never start", starts, maxOpenToolCalls)
+	if starts != toolcall.MaxOpen {
+		t.Fatalf("starts = %d, want %d: an ID beyond the bound must never start", starts, toolcall.MaxOpen)
 	}
 }
 
 func TestStartRefusedByTheOpenBoundStaysBareAfterASlotFrees(t *testing.T) {
 	var lines []string
-	for i := range maxOpenToolCalls {
+	for i := range toolcall.MaxOpen {
 		lines = append(lines, bashStartWithID(callID(i)))
 	}
-	refused := callID(maxOpenToolCalls)
+	refused := callID(toolcall.MaxOpen)
 	lines = append(lines, bashStartWithID(refused), bashResultWithID(callID(0)), bashStartWithID(refused), bashResultWithID(refused))
 	got := collectLines(t, lines...)
-	if len(got) != maxOpenToolCalls+3 {
-		t.Fatalf("want %d events, got %d", maxOpenToolCalls+3, len(got))
+	if len(got) != toolcall.MaxOpen+3 {
+		t.Fatalf("want %d events, got %d", toolcall.MaxOpen+3, len(got))
 	}
-	for _, index := range []int{maxOpenToolCalls, maxOpenToolCalls + 2} {
+	for _, index := range []int{toolcall.MaxOpen, toolcall.MaxOpen + 2} {
 		if got[index].Kind != contracts.BackendKindTool || got[index].Detail != "x" || got[index].ToolCall != nil {
 			t.Fatalf("start of %s at event %d = %+v, want a plain tool event with its detail", refused, index, got[index])
 		}
 	}
-	if got[maxOpenToolCalls+1].Kind != contracts.BackendKindToolDone || got[maxOpenToolCalls+1].ToolCall == nil || got[maxOpenToolCalls+1].ToolCall.ID != callID(0) {
-		t.Fatalf("event %d = %+v, want the done of %s", maxOpenToolCalls+1, got[maxOpenToolCalls+1], callID(0))
+	if got[toolcall.MaxOpen+1].Kind != contracts.BackendKindToolDone || got[toolcall.MaxOpen+1].ToolCall == nil || got[toolcall.MaxOpen+1].ToolCall.ID != callID(0) {
+		t.Fatalf("event %d = %+v, want the done of %s", toolcall.MaxOpen+1, got[toolcall.MaxOpen+1], callID(0))
 	}
 	var dones int
 	for _, ev := range got {
@@ -379,31 +380,31 @@ func TestStartRefusedByTheOpenBoundStaysBareAfterASlotFrees(t *testing.T) {
 }
 
 func TestCallIDBeyondTheLengthBoundNeverOpensACall(t *testing.T) {
-	longID := strings.Repeat("x", maxCallIDBytes+1)
+	longID := strings.Repeat("x", toolcall.MaxIDBytes+1)
 	got := collectLines(t, bashStartWithID(longID), bashResultWithID(longID))
 	if len(got) != 1 || got[0].Kind != contracts.BackendKindTool || got[0].Detail != "x" || got[0].ToolCall != nil {
-		t.Fatalf("events = %+v, want one plain tool event for an id over %d bytes", got, maxCallIDBytes)
+		t.Fatalf("events = %+v, want one plain tool event for an id over %d bytes", got, toolcall.MaxIDBytes)
 	}
 }
 
 func TestCallIDAtTheLengthBoundOpensACall(t *testing.T) {
-	boundID := strings.Repeat("x", maxCallIDBytes)
+	boundID := strings.Repeat("x", toolcall.MaxIDBytes)
 	got := collectLines(t, bashStartWithID(boundID), bashResultWithID(boundID))
 	if len(got) != 2 || got[0].ToolCall == nil || got[1].Kind != contracts.BackendKindToolDone || got[1].ToolCall == nil || got[1].ToolCall.ID != boundID {
-		t.Fatalf("events = %+v, want a started call and its done for an id of %d bytes", got, maxCallIDBytes)
+		t.Fatalf("events = %+v, want a started call and its done for an id of %d bytes", got, toolcall.MaxIDBytes)
 	}
 }
 
 func TestTaskBeyondTheSeenBoundStartsNoSubagent(t *testing.T) {
 	logs := captureDefaultLog(t)
 	var lines []string
-	for i := range maxSeenToolCalls {
+	for i := range toolcall.MaxSeen {
 		lines = append(lines, bashStartWithID(callID(i)), bashResultWithID(callID(i)))
 	}
 	lines = append(lines, taskStartWithID("agent_over"), taskEndWithID("agent_over"))
 	got := collectLines(t, lines...)
-	if len(got) != 2*maxSeenToolCalls {
-		t.Fatalf("want the %d events of the Bash calls and nothing for the Task, got %d", 2*maxSeenToolCalls, len(got))
+	if len(got) != 2*toolcall.MaxSeen {
+		t.Fatalf("want the %d events of the Bash calls and nothing for the Task, got %d", 2*toolcall.MaxSeen, len(got))
 	}
 	for _, ev := range got {
 		if ev.Kind == "subagent" {
@@ -485,7 +486,7 @@ func TestTaskWithEmptyIDStartsNoSubagent(t *testing.T) {
 func TestTaskWithTooLongIDStartsNoSubagent(t *testing.T) {
 	logs := captureDefaultLog(t)
 	const distinctive = "toolu_oversized_"
-	id := distinctive + strings.Repeat("a", maxCallIDBytes)
+	id := distinctive + strings.Repeat("a", toolcall.MaxIDBytes)
 	got := collectLines(t, taskStartWithID(id), taskEndWithID(id))
 	if len(got) != 0 {
 		t.Fatalf("want no event for a Task whose ID is %d bytes, got %+v", len(id), got)
@@ -557,7 +558,7 @@ func TestDuplicateTaskWarnsOncePerTurnWithoutItsID(t *testing.T) {
 func TestOpenBoundIsReportedOncePerTurn(t *testing.T) {
 	logs := captureDefaultLog(t)
 	var lines []string
-	for i := range maxOpenToolCalls + 2 {
+	for i := range toolcall.MaxOpen + 2 {
 		lines = append(lines, bashStartWithID(callID(i)))
 	}
 	collectLines(t, lines...)
@@ -569,7 +570,7 @@ func TestOpenBoundIsReportedOncePerTurn(t *testing.T) {
 func TestSeenBoundIsReportedOncePerTurn(t *testing.T) {
 	logs := captureDefaultLog(t)
 	var lines []string
-	for i := range maxSeenToolCalls + 2 {
+	for i := range toolcall.MaxSeen + 2 {
 		lines = append(lines, bashStartWithID(callID(i)))
 	}
 	collectLines(t, lines...)
@@ -580,7 +581,7 @@ func TestSeenBoundIsReportedOncePerTurn(t *testing.T) {
 
 func TestEachReadTurnReportsItsOwnBoundWarnings(t *testing.T) {
 	logs := captureDefaultLog(t)
-	starts := boundStartLines(maxSeenToolCalls + 1)
+	starts := boundStartLines(toolcall.MaxSeen + 1)
 	runTurn(t, starts...)
 	runTurn(t, starts...)
 	for _, bound := range []string{"max_open", "max_seen"} {
@@ -603,18 +604,18 @@ func toolStartWithName(id, name string) string {
 }
 
 func TestToolNameBeyondTheLengthBoundNeverOpensACall(t *testing.T) {
-	longName := strings.Repeat("x", maxToolNameBytes+1)
+	longName := strings.Repeat("x", toolcall.MaxNameBytes+1)
 	got := collectLines(t, toolStartWithName("toolu_long", longName), bashResultWithID("toolu_long"))
 	if len(got) != 1 || got[0].Kind != contracts.BackendKindTool || got[0].ToolCall != nil {
-		t.Fatalf("events = %+v, want one plain tool event for a name over %d bytes", got, maxToolNameBytes)
+		t.Fatalf("events = %+v, want one plain tool event for a name over %d bytes", got, toolcall.MaxNameBytes)
 	}
 }
 
 func TestToolNameAtTheLengthBoundOpensACall(t *testing.T) {
-	boundName := strings.Repeat("x", maxToolNameBytes)
+	boundName := strings.Repeat("x", toolcall.MaxNameBytes)
 	got := collectLines(t, toolStartWithName("toolu_edge", boundName), bashResultWithID("toolu_edge"))
 	if len(got) != 2 || got[0].ToolCall == nil || got[1].Kind != contracts.BackendKindToolDone || got[1].ToolCall == nil || got[1].ToolCall.ID != "toolu_edge" {
-		t.Fatalf("events = %+v, want a started call and its done for a name of %d bytes", got, maxToolNameBytes)
+		t.Fatalf("events = %+v, want a started call and its done for a name of %d bytes", got, toolcall.MaxNameBytes)
 	}
 }
 
@@ -646,16 +647,16 @@ func TestFinishedCallIDNeverRestarts(t *testing.T) {
 
 func TestCallBeyondTheSeenBoundEmitsNoToolCall(t *testing.T) {
 	var lines []string
-	for i := range maxSeenToolCalls {
+	for i := range toolcall.MaxSeen {
 		lines = append(lines, bashStartWithID(callID(i)), bashResultWithID(callID(i)))
 	}
-	overflow := callID(maxSeenToolCalls)
+	overflow := callID(toolcall.MaxSeen)
 	lines = append(lines, bashStartWithID(overflow), bashResultWithID(overflow))
 	got := collectLines(t, lines...)
-	if len(got) != 2*maxSeenToolCalls+1 {
-		t.Fatalf("want %d events, got %d", 2*maxSeenToolCalls+1, len(got))
+	if len(got) != 2*toolcall.MaxSeen+1 {
+		t.Fatalf("want %d events, got %d", 2*toolcall.MaxSeen+1, len(got))
 	}
-	last := got[2*maxSeenToolCalls]
+	last := got[2*toolcall.MaxSeen]
 	if last.Kind != contracts.BackendKindTool || last.ToolCall != nil {
 		t.Fatalf("start beyond the seen bound = %+v, want a plain tool event", last)
 	}
@@ -663,14 +664,14 @@ func TestCallBeyondTheSeenBoundEmitsNoToolCall(t *testing.T) {
 
 func TestClosingACallFreesAnOpenSlot(t *testing.T) {
 	var lines []string
-	for i := range maxOpenToolCalls {
+	for i := range toolcall.MaxOpen {
 		lines = append(lines, bashStartWithID(callID(i)))
 	}
-	next := callID(maxOpenToolCalls)
+	next := callID(toolcall.MaxOpen)
 	lines = append(lines, bashResultWithID(callID(0)), bashStartWithID(next))
 	got := collectLines(t, lines...)
-	if len(got) != maxOpenToolCalls+2 {
-		t.Fatalf("want %d events, got %d", maxOpenToolCalls+2, len(got))
+	if len(got) != toolcall.MaxOpen+2 {
+		t.Fatalf("want %d events, got %d", toolcall.MaxOpen+2, len(got))
 	}
 	last := got[len(got)-1]
 	if last.ToolCall == nil || last.ToolCall.ID != next || last.ToolCall.State != contracts.ToolCallStarted {
