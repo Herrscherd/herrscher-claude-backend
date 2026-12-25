@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
@@ -29,21 +31,6 @@ var (
 	errCLIModelsUnanswered = newCatalogError(i18n.English, keyModelsUnanswered, nil)
 	errCLIListingTooLarge  = newCatalogError(i18n.English, keyModelsTooLarge, nil)
 )
-
-type cliListingBuffer struct {
-	data     bytes.Buffer
-	exceeded bool
-	stop     context.CancelFunc
-}
-
-func (b *cliListingBuffer) Write(data []byte) (int, error) {
-	if b.data.Len()+len(data) > cliListingMaxBytes {
-		b.exceeded = true
-		b.stop()
-		return 0, errCLIListingTooLarge
-	}
-	return b.data.Write(data)
-}
 
 type controlFrame struct {
 	Type     string          `json:"type"`
@@ -69,30 +56,56 @@ type cliModel struct {
 }
 
 func listCLIModels(ctx context.Context, getenv func(string) string) ([]contracts.ModelSpec, error) {
-	ctx, stop := context.WithCancel(ctx)
-	defer stop()
-	binary := streamBase(strings.Fields(getenv(envClaudeCmd)))[0]
-	command := newGroupCommand(ctx, binary,
+	output, err := readCLI(ctx, getenv, initializeRequest,
 		"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--tools", "", "--strict-mcp-config", "--no-session-persistence",
 		"--settings", settingsWithoutHooks,
 	)
-	command.Env = probeEnv(getenv)
-	command.Stdin = strings.NewReader(initializeRequest)
-	out := cliListingBuffer{stop: stop}
-	command.Stdout = &out
-	err := runGroup(command)
-	if out.exceeded {
-		return nil, errCLIListingTooLarge
+	if errors.Is(err, errCLIListingTooLarge) {
+		return nil, err
 	}
 	if err != nil {
-		return nil, fmt.Errorf("list models of the claude cli: %w", errors.Join(err, ctx.Err()))
+		return nil, fmt.Errorf("list models of the claude cli: %w", err)
 	}
-	answer, err := initializeAnswerIn(out.data.Bytes())
+	answer, err := initializeAnswerIn(output)
 	if err != nil {
 		return nil, err
 	}
 	return specsFromCLI(answer.Models), nil
+}
+
+func isCLISignedOut(ctx context.Context, getenv func(string) string) (bool, error) {
+	output, runErr := readCLI(ctx, getenv, "", "auth", "status")
+	if errors.Is(runErr, errCLIListingTooLarge) {
+		return false, runErr
+	}
+	if runErr != nil && len(bytes.TrimSpace(output)) == 0 {
+		return false, fmt.Errorf("read the login of the claude cli: %w", runErr)
+	}
+	signedIn, err := loginStatus{}.SignedIn(output)
+	if err != nil {
+		return false, fmt.Errorf("read the login of the claude cli: %w", errors.Join(runErr, err))
+	}
+	return !signedIn, nil
+}
+
+func readCLI(ctx context.Context, getenv func(string) string, stdin string, args ...string) ([]byte, error) {
+	binary := streamBase(strings.Fields(getenv(envClaudeCmd)))[0]
+	run, err := child.Command{Argv: append([]string{binary}, args...), Env: probeEnv(getenv)}.Start(ctx, stdin, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer run.Stop()
+	output, readErr := child.Read(run, readCLIListing)
+	return output, errors.Join(child.IgnoreCut(readErr), run.Wait())
+}
+
+func readCLIListing(output io.Reader) ([]byte, error) {
+	listing, err := io.ReadAll(io.LimitReader(output, cliListingMaxBytes+1))
+	if len(listing) > cliListingMaxBytes {
+		return nil, errCLIListingTooLarge
+	}
+	return listing, err
 }
 
 func initializeAnswerIn(output []byte) (initializeAnswer, error) {

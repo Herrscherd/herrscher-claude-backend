@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Herrscherd/herrscher-backend-kit/workspace"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -257,7 +258,7 @@ func appendHookGroup(hooks object, hook contracts.Hook) (object, error) {
 }
 
 func hookGroupOf(hook contracts.Hook) map[string]any {
-	handler := map[string]any{typeKey: hookCommandKind, commandKey: shellJoin(hook.Command)}
+	handler := map[string]any{typeKey: hookCommandKind, commandKey: workspace.ShellCommand(hook.Command)}
 	if hook.Timeout > 0 {
 		handler[timeoutKey] = wholeSeconds(hook.Timeout)
 	}

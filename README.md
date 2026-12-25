@@ -157,14 +157,19 @@ group, and that group is killed on `Close`, when the context of a session or of
 a oneshot turn is cancelled, and after a oneshot `claude` process exits. A tool,
 MCP server or helper it spawned that is still in the group does not outlive the
 session. A descendant that calls `setsid` leaves the group, is not reached, and
-can outlive the session. On Windows only the `claude` process itself is killed,
-and its descendants can outlive it.
+can outlive the session, while the `claude` process itself is killed even when it
+left its own group. On Windows the process and its descendants are killed as a
+tree with `taskkill /T /F` on `Close` and on cancellation. After a oneshot
+`claude` process that ends normally nothing is killed there, so a background
+process started by a tool keeps running. Process groups and kills are those of
+`herrscher-backend-kit`.
 
 The group is signalled by its id in two ways. `Close`, `killAndReap` and the
 cancellation of the context (`cmd.Cancel`) signal it before the leader is
 reaped: the `claude` process is then still a zombie, which keeps its pid, and so
-the group id, from being reused. Only `runGroup` (the oneshot turn and the
-health probe) signals it after `Wait` has reaped the leader. From that point
+the group id, from being reused. Only the commands that run to their end (the
+oneshot turn, the health probe and the model listing) signal it after `Wait` has
+reaped the leader. From that point
 Linux does not hand out an id while a live process of the group still uses it,
 so the group is protected as long as one of its members lives. The one
 remaining risk is that the group has already emptied when the signal is sent
@@ -172,7 +177,7 @@ and another process group takes the same id before it: that group would then
 be signalled.
 
 Output pipes are read until they close, and the wait for them is bounded by
-`groupWaitDelay`, one second, after the `claude` process exits or is cancelled.
+one second after the `claude` process exits or is cancelled.
 A oneshot turn whose process exits successfully while a descendant still holds
 its stdout open keeps the output it has read and returns no error. Such a turn
 returns about one second after the exit, then the group is killed. The health
@@ -248,13 +253,13 @@ nothing. It gives no `tool` event, no `ToolCall` and no `tool_done`, and its
 if there is one, as any result does, and emits nothing otherwise.
 
 Each turn, which is one `readTurn`, keeps two tables. The first holds the `ID`s
-claimed in the turn (`maxSeenToolCalls`, 4096). An `ID` is claimed when it is
-not empty, is at most 256 bytes long (`maxCallIDBytes`), is not yet seen and
+claimed in the turn (`toolcall.MaxSeen`, 4096). An `ID` is claimed when it is
+not empty, is at most 256 bytes long (`toolcall.MaxIDBytes`), is not yet seen and
 the table has room. Every `tool_use` except a `TodoWrite` claims its `ID` this
 way, a `Task` included, whether or not its call opens: a name refused by the
 length bound, or a start refused by the open bound, still claims it. An empty
 or too long `ID`, the `ID` of a `TodoWrite` and an `ID` refused by a full first
-table are not recorded. The second holds the open calls (`maxOpenToolCalls`,
+table are not recorded. The second holds the open calls (`toolcall.MaxOpen`,
 256) with their tool name.
 
 A `tool_use` whose `ID` is already seen opens nothing and is recorded nowhere.
@@ -280,8 +285,8 @@ open bound keeps its `ID` seen, so it never starts later, even after a slot
 frees. The seen bound refuses a new `ID` the same way. A `Task` refused by it
 starts no subagent and emits nothing, as an empty or too long `ID` does. A
 repeated `ID` never starts a call. Neither does an empty `ID`, nor an `ID`
-longer than 256 bytes (`maxCallIDBytes`), nor a tool name that is empty or
-longer than 256 bytes (`maxToolNameBytes`): such a start is a plain `tool` event
+longer than 256 bytes (`toolcall.MaxIDBytes`), nor a tool name that is empty or
+longer than 256 bytes (`toolcall.MaxNameBytes`): such a start is a plain `tool` event
 and its result emits nothing. The name is checked after the `ID` is claimed, so
 the `ID` of a refused name is seen too. One test,
 `TestEveryEmittedToolCallIsValid`, checks the events of a fixed stream with
@@ -409,11 +414,15 @@ No model is written in this module: `Discover` asks what is served now, so a
 model Anthropic releases appears without a release of the backend.
 
 - With `ANTHROPIC_API_KEY`, the native models come from `/v1/models`.
-- Without it, they come from the claude CLI. The backend starts it in
-  `stream-json` mode, sends one `initialize` control request and reads the
-  models of the answer, which are the ones of the signed-in account. It starts
-  no turn, no hook, no MCP server and keeps no session. The answer also names
-  the account: it is never logged nor kept.
+- Without it, they come from the claude CLI. The backend asks `claude auth
+  status` first: a CLI without an account prints a built-in list, so `Discover`
+  answers `contracts.ErrSignedOut` instead. When a gateway already listed its
+  models, those are returned alone and without an error. A status that cannot be
+  read fails the discovery. The backend then starts the CLI in `stream-json`
+  mode, sends one `initialize` control request and reads the models of the
+  answer, which are the ones of the signed-in account. It starts no turn, no
+  hook, no MCP server and keeps no session. The answer also names the account:
+  it is never logged nor kept.
 - With a gateway pair, the gateway models come from its `/v1/models`, with the
   `gw-` prefix on their `ID`. Every model the gateway serves is listed, whatever
   its vendor.
@@ -580,18 +589,12 @@ the `modelUsage` of the result message, one entry per model of the turn.
 
 ## Security
 
-Every process this backend starts goes through `newGroupCommand` in
-`process_group.go`. Its contract is that it runs only commands the operator
-configured: the program name and the configured arguments of `CLAUDE_CMD`, of
-the stream command and of the health probe. Turn content is never the program
-name. A oneshot turn passes its content on stdin only, so the contract covers the
-program name and the configured arguments, and no turn content reaches argv.
-
-Because of this contract, gosec rule G204 (command started with variable
-arguments) is excluded for `process_group.go` only. Its callers, `runCmd`, the
-stream session and the health probe, are no longer checked by G204, so a future
-caller that builds the program name from turn content would not be flagged by
-the linter. Such a change must be refused in review.
+Every process this backend starts is a `child.Command` of `herrscher-backend-kit`.
+It runs only commands the operator configured: the program name and the
+configured arguments of `CLAUDE_CMD`, of the stream command and of the health
+probe. Turn content is never the program name. A oneshot turn passes its content
+on stdin only, so no turn content reaches argv. The linter does not check this: a
+caller that builds the program name from turn content must be refused in review.
 
 ## Build and test
 

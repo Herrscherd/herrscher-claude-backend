@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -35,7 +36,7 @@ func (s *spyWriteCloser) Close() error {
 
 func startShellSession(t *testing.T, script string) *streamSession {
 	t.Helper()
-	cmd := newGroupCommand(t.Context(), "sh", "-c", script)
+	cmd := child.Command{Argv: []string{"sh", "-c", script}}.Cmd(t.Context())
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatalf("stdin pipe: %v", err)

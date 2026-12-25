@@ -173,21 +173,6 @@ func TestWorkspaceRefusesAHooksValueThatIsNotAnObject(t *testing.T) {
 	}
 }
 
-func TestShellWordQuotesOnlyWordsOutsideTheSafeSet(t *testing.T) {
-	cases := map[string]string{
-		"plain":      "plain",
-		"with space": "'with space'",
-		"it's":       `'it'\''s'`,
-		"":           "''",
-		"--flag=x,y": "--flag=x,y",
-	}
-	for input, want := range cases {
-		if got := shellWord(input); got != want {
-			t.Errorf("shellWord(%q) = %q, want %q", input, got, want)
-		}
-	}
-}
-
 func TestPreparedMCPConfigLeavesOutAServerTheSessionConfigurationCarries(t *testing.T) {
 	dir := t.TempDir()
 	err := workspacePreparer{}.PrepareWorkspace(context.Background(), contracts.Workspace{
