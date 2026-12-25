@@ -604,16 +604,14 @@ Go 1.27.0, depending only on `herrscher-contracts` and
 `herrscher-backend-kit`. `stream_live_test.go` is gated behind
 `CLAUDE_BACKEND_LIVE=1` and shells out to a real `claude`.
 
+The Windows job runs every test except the ones that need a Unix system: the
+approval socket, the fake `claude` written as a shell script, and file modes or
+names Windows does not have. A new test runs on Windows unless its name matches
+one of the three lists in `.github/workflows/ci.yml`.
+
 ## Further reading
 
 - [Herrscher docs](https://github.com/Herrscherd/herrscher-docs), page
   `plugins/backend`
 - [contracts](https://github.com/Herrscherd/herrscher-contracts), for the port
   signatures
-
-## Windows CI
-
-The Windows job runs every test except the ones that need a Unix system: the
-approval socket, the fake `claude` written as a shell script, and file modes or
-names Windows does not have. A new test runs on Windows unless its name matches
-one of the three lists in `.github/workflows/ci.yml`.
