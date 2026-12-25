@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-backend-kit/prompt"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
@@ -205,7 +206,7 @@ func TestSlashCommandWithContextAndAttachmentKeepsTheAttachmentAfter(t *testing.
 func TestNormalTurnWithContextKeepsMemoryAndDirective(t *testing.T) {
 	r, sent := compactingResponder(t.Context(), successResult)
 	respondAll(t, r, contracts.Prompt{Content: "bonjour", Context: "project=herrscher", Language: i18n.French})
-	want := frenchDirective + "\n\n" + withContext("project=herrscher", "bonjour")
+	want := frenchDirective + "\n\n" + prompt.WithMemory("project=herrscher", "bonjour")
 	if got := sentContents(t, sent); len(got) != 1 || got[0] != want {
 		t.Fatalf("sent = %q, want [%q]", got, want)
 	}

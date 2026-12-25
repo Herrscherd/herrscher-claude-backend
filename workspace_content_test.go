@@ -9,13 +9,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-backend-kit/workspace"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-func prepareInto(t *testing.T, dir string, workspace contracts.Workspace) {
+func prepareInto(t *testing.T, dir string, session contracts.Workspace) {
 	t.Helper()
-	workspace.Dir = dir
-	if err := (workspacePreparer{}).PrepareWorkspace(context.Background(), workspace); err != nil {
+	session.Dir = dir
+	if err := (workspacePreparer{}).PrepareWorkspace(context.Background(), session); err != nil {
 		t.Fatalf("PrepareWorkspace: %v", err)
 	}
 }
@@ -236,16 +237,16 @@ func TestLocalSettingsAreNotWrittenWithoutTheSelfToolsServer(t *testing.T) {
 
 func TestPreparingTwiceWritesTheSameBytes(t *testing.T) {
 	dir := t.TempDir()
-	workspace := contracts.Workspace{
+	session := contracts.Workspace{
 		Servers:      []contracts.MCPServer{{Name: "files", Command: "files-mcp", Env: map[string]string{"A": "1"}}, {Name: selfToolsServer, Command: "herrscher"}},
 		Agent:        "rho",
 		Hooks:        oneHook(),
 		Settings:     []byte(`{"permissions":{"allow":["Read"]}}`),
 		Instructions: contracts.Instructions{Persona: "Tu es Rho.", User: stringPointer("notes")},
 	}
-	prepareInto(t, dir, workspace)
+	prepareInto(t, dir, session)
 	first := snapshotWorkspace(t, dir)
-	prepareInto(t, dir, workspace)
+	prepareInto(t, dir, session)
 	second := snapshotWorkspace(t, dir)
 	for name, content := range first {
 		if second[name] != content {
@@ -275,8 +276,8 @@ func TestWriteFailureOfAnInstructionFileIsReturned(t *testing.T) {
 		t.Fatal(err)
 	}
 	err := prepareWorkspace(contracts.Workspace{Dir: dir, Instructions: contracts.Instructions{Persona: "x"}})
-	if !errors.Is(err, ErrWorkspacePath) {
-		t.Fatalf("err = %v, want ErrWorkspacePath", err)
+	if !errors.Is(err, workspace.ErrNotRegular) {
+		t.Fatalf("err = %v, want workspace.ErrNotRegular", err)
 	}
 }
 

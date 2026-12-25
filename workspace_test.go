@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-backend-kit/workspace"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -120,13 +121,13 @@ func TestPreparedSettingsKeepTheUsersOwnHooks(t *testing.T) {
 
 func TestPreparingTwiceAddsEachHookGroupOnce(t *testing.T) {
 	dir := t.TempDir()
-	workspace := contracts.Workspace{
+	session := contracts.Workspace{
 		Dir:   dir,
 		Agent: "rho",
 		Hooks: []contracts.Hook{{Event: "PreToolUse", Command: []string{"herrscher", "approve"}}},
 	}
 	for range 2 {
-		if err := (workspacePreparer{}).PrepareWorkspace(context.Background(), workspace); err != nil {
+		if err := (workspacePreparer{}).PrepareWorkspace(context.Background(), session); err != nil {
 			t.Fatalf("PrepareWorkspace: %v", err)
 		}
 	}
@@ -139,8 +140,8 @@ func TestPreparingTwiceAddsEachHookGroupOnce(t *testing.T) {
 
 func TestWorkspaceRefusesAnEmptyDirectory(t *testing.T) {
 	err := workspacePreparer{}.PrepareWorkspace(context.Background(), contracts.Workspace{})
-	if !errors.Is(err, ErrWorkspaceDirEmpty) {
-		t.Fatalf("err = %v, want ErrWorkspaceDirEmpty", err)
+	if !errors.Is(err, workspace.ErrNoDirectory) {
+		t.Fatalf("err = %v, want workspace.ErrNoDirectory", err)
 	}
 }
 
