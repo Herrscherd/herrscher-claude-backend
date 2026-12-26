@@ -45,18 +45,12 @@ func setupDeclaration() *contracts.SetupDeclaration {
 	}
 }
 
-type setupLogin struct {
-	AuthMethod       string `json:"authMethod"`
-	SubscriptionType string `json:"subscriptionType"`
-	LoggedIn         bool   `json:"loggedIn"`
-}
-
 func checkSetupLogin(ctx context.Context, probe contracts.SetupProbe) contracts.SetupResult {
 	out, err := probe.Command(ctx, "", backendKind, "auth", "status", "--json")
 	if errors.Is(err, exec.ErrNotFound) {
 		return contracts.SetupResult{State: contracts.SetupCommandMissing, Name: backendKind}
 	}
-	var status setupLogin
+	var status authStatus
 	if jsonErr := json.Unmarshal(out, &status); jsonErr != nil {
 		if err != nil {
 			return contracts.SetupResult{Err: err}

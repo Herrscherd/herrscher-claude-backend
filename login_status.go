@@ -6,7 +6,9 @@ import (
 )
 
 type authStatus struct {
-	LoggedIn bool `json:"loggedIn"`
+	AuthMethod       string `json:"authMethod"`
+	SubscriptionType string `json:"subscriptionType"`
+	LoggedIn         bool   `json:"loggedIn"`
 }
 
 type loginStatus struct{}
