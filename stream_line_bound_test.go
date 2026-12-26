@@ -1,7 +1,6 @@
 package claude
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"io"
@@ -75,17 +74,6 @@ func TestStartLineReaderAcceptsLineAtBound(t *testing.T) {
 	}
 	if len(ln.data) != maxStreamLineBytes {
 		t.Fatalf("len = %d, want %d", len(ln.data), maxStreamLineBytes)
-	}
-}
-
-func TestReadBoundedLineKeepsCapacityWithinBound(t *testing.T) {
-	source, _ := lineSource(maxStreamLineBytes - 1)
-	data, err := readBoundedLine(bufio.NewReaderSize(source, lineReadBufferBytes))
-	if err != nil {
-		t.Fatalf("err = %v, want nil", err)
-	}
-	if cap(data) > maxStreamLineBytes {
-		t.Fatalf("cap = %d, want at most %d", cap(data), maxStreamLineBytes)
 	}
 }
 

@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -280,15 +281,15 @@ func TestLeaderLeavesItsGroupHelper(t *testing.T) {
 	if pidFile == "" {
 		t.Skip("re-executed by TestCloseKillsALeaderThatLeftItsGroup only")
 	}
-	child := exec.CommandContext(t.Context(), "sleep", "300")
-	child.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := child.Start(); err != nil {
+	sleeper := exec.CommandContext(t.Context(), "sleep", "300")
+	sleeper.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := sleeper.Start(); err != nil {
 		t.Fatalf("start child: %v", err)
 	}
-	if err := syscall.Setpgid(0, child.Process.Pid); err != nil {
+	if err := syscall.Setpgid(0, sleeper.Process.Pid); err != nil {
 		t.Fatalf("join the child's group: %v", err)
 	}
-	if err := os.WriteFile(pidFile, []byte(strconv.Itoa(child.Process.Pid)+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(pidFile, []byte(strconv.Itoa(sleeper.Process.Pid)+"\n"), 0o600); err != nil {
 		t.Fatalf("write child pid: %v", err)
 	}
 	awaitParentExit(os.Getppid(), 2*time.Minute)
@@ -308,7 +309,7 @@ func TestCloseKillsALeaderThatLeftItsGroup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("locate test binary: %v", err)
 	}
-	cmd := newGroupCommand(t.Context(), "sh", "-c", `exec "$0" "-test.run=^TestLeaderLeavesItsGroupHelper$"`, self)
+	cmd := child.Command{Argv: []string{"sh", "-c", `exec "$0" "-test.run=^TestLeaderLeavesItsGroupHelper$"`, self}}.Cmd(t.Context())
 	cmd.Env = append(os.Environ(), leaderGroupEnv+"="+pidFile)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

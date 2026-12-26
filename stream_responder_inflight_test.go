@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -46,7 +47,7 @@ func (w promptWriteCloser) Write(p []byte) (int, error) {
 
 func (c *sleepingCLI) spawn(string) (*streamSession, error) {
 	c.spawns.Add(1)
-	cmd := newGroupCommand(c.t.Context(), "sh", "-c", c.script)
+	cmd := child.Command{Argv: []string{"sh", "-c", c.script}}.Cmd(c.t.Context())
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err

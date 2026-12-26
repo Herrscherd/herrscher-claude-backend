@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/Herrscherd/herrscher-backend-kit/workspace"
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -35,7 +34,6 @@ const (
 	httpTransportName     = "http"
 	selfToolsServer       = "herrscher"
 	jsonNull              = "null"
-	shellSafeCharacters   = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@%+=:,./-_"
 )
 
 var (
@@ -260,35 +258,4 @@ func writeJSONFile(root *os.Root, relative string, value any) error {
 		return err
 	}
 	return workspace.WriteFile(root, relative, buffer.Bytes())
-}
-
-func shellJoin(argv []string) string {
-	words := []string{quotedWord(argv[0])}
-	for _, arg := range argv[1:] {
-		words = append(words, shellWord(arg))
-	}
-	return strings.Join(words, " ")
-}
-
-func shellWord(arg string) string {
-	if isShellSafe(arg) {
-		return arg
-	}
-	return quotedWord(arg)
-}
-
-func quotedWord(arg string) string {
-	return "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
-}
-
-func isShellSafe(arg string) bool {
-	if arg == "" {
-		return false
-	}
-	for index := range len(arg) {
-		if !strings.ContainsRune(shellSafeCharacters, rune(arg[index])) {
-			return false
-		}
-	}
-	return true
 }

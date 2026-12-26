@@ -8,6 +8,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -28,10 +29,7 @@ type turnResult struct {
 
 type turnParser struct {
 	agents               map[string]bool
-	openCalls            map[string]string
-	seenCalls            map[string]struct{}
-	openBound            onceWarning
-	seenBound            onceWarning
+	calls                toolcall.Tracker
 	flagWarning          onceWarning
 	unclaimedTaskWarning onceWarning
 	onSessionID          func(string)
@@ -42,11 +40,7 @@ type turnParser struct {
 }
 
 func newTurnParser() *turnParser {
-	return &turnParser{
-		agents:    make(map[string]bool),
-		openCalls: make(map[string]string),
-		seenCalls: make(map[string]struct{}),
-	}
+	return &turnParser{agents: make(map[string]bool)}
 }
 
 func readTurn(ctx context.Context, lines <-chan readLine, done <-chan struct{}, onEvent func(contracts.BackendEvent), onSessionID func(string)) (turnResult, error) {
@@ -220,7 +214,7 @@ func (p *turnParser) emitToolUse(block contentBlock, onEvent func(contracts.Back
 			onEvent(contracts.BackendEvent{Kind: "todos", Todos: todos})
 		}
 	case "Task":
-		if !p.reserveCallID(block.ID) {
+		if !p.calls.Reserve(block.ID) {
 			p.warnUnclaimedTask()
 			return
 		}

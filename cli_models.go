@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 
+	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
@@ -29,21 +31,6 @@ var (
 	errCLIModelsUnanswered = newCatalogError(i18n.English, keyModelsUnanswered, nil)
 	errCLIListingTooLarge  = newCatalogError(i18n.English, keyModelsTooLarge, nil)
 )
-
-type cliListingBuffer struct {
-	data     bytes.Buffer
-	exceeded bool
-	stop     context.CancelFunc
-}
-
-func (b *cliListingBuffer) Write(data []byte) (int, error) {
-	if b.data.Len()+len(data) > cliListingMaxBytes {
-		b.exceeded = true
-		b.stop()
-		return 0, errCLIListingTooLarge
-	}
-	return b.data.Write(data)
-}
 
 type controlFrame struct {
 	Type     string          `json:"type"`
@@ -103,21 +90,29 @@ func isCLISignedOut(ctx context.Context, getenv func(string) string) (bool, erro
 }
 
 func readCLI(ctx context.Context, getenv func(string) string, stdin string, args ...string) ([]byte, error) {
-	ctx, stop := context.WithCancel(ctx)
-	defer stop()
-	command := newGroupCommand(ctx, streamBase(strings.Fields(getenv(envClaudeCmd)))[0], args...)
-	command.Env = probeEnv(getenv)
-	command.Stdin = strings.NewReader(stdin)
-	out := cliListingBuffer{stop: stop}
-	command.Stdout = &out
-	err := runGroup(command)
-	if out.exceeded {
+	binary := streamBase(strings.Fields(getenv(envClaudeCmd)))[0]
+	run, err := child.Command{Argv: append([]string{binary}, args...), Env: probeEnv(getenv)}.Start(ctx, stdin, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer run.Stop()
+	output, readErr := child.Read(run, readCLIListing)
+	waitErr := run.Wait()
+	if errors.Is(readErr, errCLIListingTooLarge) {
 		return nil, errCLIListingTooLarge
 	}
-	if err != nil {
-		return out.data.Bytes(), errors.Join(err, ctx.Err())
+	if err := errors.Join(child.IgnoreCut(readErr), waitErr); err != nil {
+		return output, errors.Join(err, ctx.Err())
 	}
-	return out.data.Bytes(), nil
+	return output, nil
+}
+
+func readCLIListing(output io.Reader) ([]byte, error) {
+	listing, err := io.ReadAll(io.LimitReader(output, cliListingMaxBytes+1))
+	if len(listing) > cliListingMaxBytes {
+		return nil, errCLIListingTooLarge
+	}
+	return listing, err
 }
 
 func initializeAnswerIn(output []byte) (initializeAnswer, error) {

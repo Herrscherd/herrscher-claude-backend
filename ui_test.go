@@ -3,11 +3,12 @@ package claude
 import (
 	"testing"
 
+	"github.com/Herrscherd/herrscher-backend-kit/assets"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 func TestUIFolderDeclaresTheBrand(t *testing.T) {
-	plugin := &contracts.Plugin{Manifest: contracts.Manifest{Kind: backendKind}, UI: uiFolder{}}
+	plugin := &contracts.Plugin{Manifest: contracts.Manifest{Kind: backendKind}, UI: assets.Folder{Files: uiFiles, Name: "ui"}}
 	if err := contracts.ValidateUI(plugin); err != nil {
 		t.Fatalf("ValidateUI = %v, want nil", err)
 	}
