@@ -24,7 +24,8 @@ func backendDeclaration() *contracts.BackendDeclaration {
 			Command: []string{backendKind, "auth", "login"},
 			Form:    contracts.LoginBrowser,
 		},
-		Status: []string{backendKind, "auth", "status"},
+		Status:  []string{backendKind, "auth", "status"},
+		Install: []string{"npm", "install", "-g", "@anthropic-ai/claude-code"},
 		Home: contracts.HomeDeclaration{
 			Env: envClaudeConfigDir,
 			Dir: nativeConfigDirName,

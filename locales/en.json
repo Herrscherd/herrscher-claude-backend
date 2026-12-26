@@ -10,6 +10,11 @@
     "other": "model override"
   },
   {
+    "id": "setting.effort",
+    "description": "Help of the effort setting, passed to the CLI as --effort unless the session names one",
+    "other": "reasoning effort: low, medium, high, xhigh or max"
+  },
+  {
     "id": "setting.stream",
     "description": "Help of the stream setting",
     "other": "stream-json mode (false to disable)"

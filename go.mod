@@ -5,8 +5,8 @@ go 1.27.0
 toolchain go1.27.5
 
 require (
-	github.com/Herrscherd/herrscher-backend-kit v0.2.0
-	github.com/Herrscherd/herrscher-contracts v0.133.0
+	github.com/Herrscherd/herrscher-backend-kit v0.3.0
+	github.com/Herrscherd/herrscher-contracts v0.134.0
 )
 
 require (

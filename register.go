@@ -21,6 +21,7 @@ func init() {
 			Config: []contracts.Setting{
 				{Key: "cmd", Env: envClaudeCmd, Help: texts.english(keySettingCmd), Default: backendKind},
 				{Key: "model", Env: "CLAUDE_MODEL", Help: texts.english(keySettingModel)},
+				{Key: "effort", Env: "CLAUDE_EFFORT", Help: texts.english(keySettingEffort)},
 				{Key: "stream", Env: "CLAUDE_STREAM", Help: texts.english(keySettingStream), Default: "true"},
 				{Key: "dir", Env: "CLAUDE_DIR", Help: texts.english(keySettingDir)},
 				{Key: "kind", Env: "CLAUDE_KIND", Help: texts.english(keySettingKind)},
@@ -42,6 +43,7 @@ func init() {
 				Kind:        cfg.Get("kind"),
 				Stream:      cfg.Get("stream") != "false",
 				Cmd:         cfg.Get("cmd"),
+				Effort:      cfg.Get("effort"),
 				Model:       cfg.Get("model"),
 				Dir:         cfg.Get("dir"),
 				ResumeID:    cfg.Get("resume"),

@@ -20,6 +20,10 @@ func fakeClaude(t *testing.T, authJSON, turnJSON string) string {
 		"  echo '" + authJSON + "'\n" +
 		"  exit 0\n" +
 		"fi\n" +
+		"if [ \"$1\" = --version ]; then\n" +
+		"  echo '2.1.4 (Claude Code)'\n" +
+		"  exit 0\n" +
+		"fi\n" +
 		"printf '%s\\n' \"$@\" > '" + fakeArgsFile(binary) + "'\n" +
 		"echo '" + turnJSON + "'\n"
 	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {

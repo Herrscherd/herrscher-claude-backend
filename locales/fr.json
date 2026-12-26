@@ -10,6 +10,11 @@
     "other": "remplacement du modèle"
   },
   {
+    "id": "setting.effort",
+    "description": "Aide du réglage effort, passé au CLI en --effort sauf si la session en nomme un",
+    "other": "effort de raisonnement : low, medium, high, xhigh ou max"
+  },
+  {
     "id": "setting.stream",
     "description": "Aide du réglage stream",
     "other": "mode stream-json (false pour le désactiver)"
