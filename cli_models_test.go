@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -91,6 +92,21 @@ func TestDiscoverRefusesAnEndlessCLIListing(t *testing.T) {
 	}
 	if !errors.Is(err, errCLIListingTooLarge) {
 		t.Fatalf("err = %v, want errCLIListingTooLarge", err)
+	}
+	if strings.Contains(err.Error(), "signal") {
+		t.Fatalf("err = %v, want no word of the kill that follows the bound", err)
+	}
+}
+
+func TestDiscoverReportsTheEndOfTheListingContext(t *testing.T) {
+	binary := filepath.Join(t.TempDir(), "claude")
+	if err := os.WriteFile(binary, []byte("#!/bin/sh\nexec sleep 30\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	if _, err := readCLI(ctx, cliEnv(binary), ""); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
 	}
 }
 
