@@ -28,10 +28,65 @@ func TestToolCallStartCarriesTheToolUseID(t *testing.T) {
 		Kind:     contracts.BackendKindTool,
 		Tool:     "Bash",
 		Detail:   "go test ./...",
-		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", Detail: "go test ./...", State: contracts.ToolCallStarted},
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", Detail: "go test ./...", Command: "go test ./...", State: contracts.ToolCallStarted},
 	}
 	if !sameEvent(t, got[0], want) {
 		t.Fatalf("start = %+v, want %+v", got[0], want)
+	}
+}
+
+func TestShellToolStartCarriesItsWholeMultilineCommand(t *testing.T) {
+	line := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_02","name":"Bash","input":{"command":"set -e\ngo test ./claude/...\ngo vet ./claude/...","description":"tests"}}]},"session_id":"s"}`
+	got := collectLines(t, line)
+	if len(got) != 1 || got[0].ToolCall == nil {
+		t.Fatalf("want one started call, got %+v", got)
+	}
+	const want = "set -e\ngo test ./claude/...\ngo vet ./claude/..."
+	if command := got[0].ToolCall.Command; command != want {
+		t.Fatalf("command = %q, want %q", command, want)
+	}
+}
+
+func TestNonShellToolStartCarriesNoCommand(t *testing.T) {
+	line := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_03","name":"Write","input":{"file_path":"a.go","command":"rm -rf /"}}]},"session_id":"s"}`
+	got := collectLines(t, line)
+	if len(got) != 1 || got[0].ToolCall == nil {
+		t.Fatalf("want one started call, got %+v", got)
+	}
+	if command := got[0].ToolCall.Command; command != "" {
+		t.Fatalf("command = %q, want none for a non-shell tool", command)
+	}
+}
+
+func TestShellToolStartWithoutCommandKeepsTheCall(t *testing.T) {
+	line := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_04","name":"Bash","input":{"description":"tests"}}]},"session_id":"s"}`
+	got := collectLines(t, line)
+	if len(got) != 1 || got[0].ToolCall == nil {
+		t.Fatalf("want one started call, got %+v", got)
+	}
+	if command := got[0].ToolCall.Command; command != "" {
+		t.Fatalf("command = %q, want none when the input has no command", command)
+	}
+}
+
+func TestShellToolStartWithNonTextCommandKeepsTheCall(t *testing.T) {
+	line := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_05","name":"Bash","input":{"command":42}}]},"session_id":"s"}`
+	got := collectLines(t, line)
+	if len(got) != 1 || got[0].ToolCall == nil {
+		t.Fatalf("want one started call, got %+v", got)
+	}
+	if command := got[0].ToolCall.Command; command != "" {
+		t.Fatalf("command = %q, want none for a non-text command", command)
+	}
+}
+
+func TestShellToolFinishCarriesNoCommand(t *testing.T) {
+	got := collectLines(t, bashStartLine, bashOKLine)
+	if len(got) != 2 || got[1].ToolCall == nil {
+		t.Fatalf("want a started call then its end, got %+v", got)
+	}
+	if command := got[1].ToolCall.Command; command != "" {
+		t.Fatalf("finished call command = %q, want none", command)
 	}
 }
 
@@ -510,7 +565,7 @@ func TestTodoWriteDoesNotClaimItsID(t *testing.T) {
 		Kind:     contracts.BackendKindTool,
 		Tool:     "Bash",
 		Detail:   "go test ./...",
-		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", Detail: "go test ./...", State: contracts.ToolCallStarted},
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", Detail: "go test ./...", Command: "go test ./...", State: contracts.ToolCallStarted},
 	}
 	if !sameEvent(t, got[1], startWant) {
 		t.Fatalf("start = %+v, want the Bash call to start under toolu_01: %+v", got[1], startWant)
