@@ -111,8 +111,6 @@ const (
 	skillKey  = "skill"
 )
 
-var detailKeys = []string{commandKey, "file_path", "path", "pattern", "query", "url", "description", "prompt"}
-
 type toolInput struct {
 	detail         string
 	skill          string
@@ -124,7 +122,7 @@ func readToolInput(name string, input json.RawMessage) toolInput {
 	if len(input) == 0 || json.Unmarshal(input, &inputFields) != nil {
 		return toolInput{}
 	}
-	read := toolInput{detail: firstTextField(inputFields, detailKeys)}
+	read := toolInput{detail: detailOf(inputFields)}
 	if name == skillTool {
 		value, present := inputFields[skillKey]
 		text, isText := value.(string)
@@ -134,8 +132,8 @@ func readToolInput(name string, input json.RawMessage) toolInput {
 	return read
 }
 
-func firstTextField(fields map[string]any, keys []string) string {
-	for _, k := range keys {
+func detailOf(fields map[string]any) string {
+	for _, k := range []string{commandKey, "file_path", "path", "pattern", "query", "url", "description", "prompt"} {
 		if s, ok := fields[k].(string); ok && s != "" {
 			return s
 		}
