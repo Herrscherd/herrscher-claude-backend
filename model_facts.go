@@ -18,25 +18,30 @@ func withModelFacts(spec contracts.ModelSpec, declaredID string) contracts.Model
 	if !ok {
 		return spec
 	}
-	description, role := factsOfFamily(family)
-	if description == "" {
+	facts := factsOfFamily(family)
+	if facts.description == "" {
 		return spec
 	}
-	spec.Description = description
-	spec.Role = role
+	spec.Description = facts.description
+	spec.Role = facts.role
 	return spec
 }
 
-func factsOfFamily(family string) (description, role string) {
+type modelFamilyFacts struct {
+	description string
+	role        string
+}
+
+func factsOfFamily(family string) modelFamilyFacts {
 	switch family {
 	case "opus":
-		return keyModelCapable, ""
+		return modelFamilyFacts{description: keyModelCapable}
 	case "sonnet":
-		return keyModelFast, ""
+		return modelFamilyFacts{description: keyModelFast}
 	case "haiku":
-		return keyModelSubagent, keyRoleSubagent
+		return modelFamilyFacts{description: keyModelSubagent, role: keyRoleSubagent}
 	}
-	return "", ""
+	return modelFamilyFacts{}
 }
 
 func claudeFamily(declaredID string) (string, bool) {
