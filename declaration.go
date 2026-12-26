@@ -17,7 +17,6 @@ const (
 	anthropicBaseURL       = "https://api.anthropic.com"
 	skillsDir              = nativeConfigDirName + "/skills"
 	loginIssuer            = "claude.ai"
-	tokenIssuer            = "Console"
 )
 
 func backendDeclaration() *contracts.BackendDeclaration {
@@ -46,7 +45,7 @@ func backendDeclaration() *contracts.BackendDeclaration {
 			Env:          envClaudeCodeOAuth,
 			VaultPrefix:  claudeOAuthVaultPrefix,
 			SetupCommand: []string{backendKind, "setup-token"},
-			Issuer:       tokenIssuer,
+			Issuer:       loginIssuer,
 		},
 		Usage: contracts.UsageDeclaration{
 			Name:  usageName,

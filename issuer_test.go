@@ -1,8 +1,6 @@
 package claude
 
-import (
-	"testing"
-)
+import "testing"
 
 func TestDeclarationNamesTheLoginIssuer(t *testing.T) {
 	if got := backendDeclaration().Login.Issuer; got != "claude.ai" {
@@ -10,8 +8,8 @@ func TestDeclarationNamesTheLoginIssuer(t *testing.T) {
 	}
 }
 
-func TestDeclarationNamesTheTokenIssuer(t *testing.T) {
-	if got := backendDeclaration().Token.Issuer; got != "Console" {
-		t.Fatalf("Token.Issuer = %q, want Console", got)
+func TestDeclarationNamesClaudeAIAsTheIssuerOfTheSetupToken(t *testing.T) {
+	if got := backendDeclaration().Token.Issuer; got != "claude.ai" {
+		t.Fatalf("Token.Issuer = %q, want claude.ai", got)
 	}
 }
