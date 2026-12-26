@@ -17,13 +17,13 @@ const (
 	localSettingsRelative = claudeDirName + "/" + localSettingsFileName
 )
 
-func writeSettings(root *os.Root, workspace contracts.Workspace) error {
-	template, err := parseObject(workspace.Settings)
+func writeSettings(root *os.Root, session contracts.Workspace) error {
+	template, err := parseObject(session.Settings)
 	if err != nil {
 		return fmt.Errorf("settings model: %w", err)
 	}
-	servers := approvedServerNames(workspace)
-	hooks := sharedHooks(workspace)
+	servers := approvedServerNames(session)
+	hooks := sharedHooks(session)
 	if len(template) == 0 && len(hooks) == 0 && len(servers) == 0 {
 		return nil
 	}
@@ -49,23 +49,23 @@ func writeSettings(root *os.Root, workspace contracts.Workspace) error {
 	return writeObjectFile(root, settingsRelative, settings)
 }
 
-func approvedServerNames(workspace contracts.Workspace) []string {
-	offered := slices.DeleteFunc(slices.Clone(workspace.Servers), func(server contracts.MCPServer) bool {
-		return server.Name == selfToolsServer || workspace.Agent == "" && server.OAuth
+func approvedServerNames(session contracts.Workspace) []string {
+	offered := slices.DeleteFunc(slices.Clone(session.Servers), func(server contracts.MCPServer) bool {
+		return server.Name == selfToolsServer || session.Agent == "" && server.OAuth
 	})
 	return enabledServerNames(offered)
 }
 
-func sharedHooks(workspace contracts.Workspace) []contracts.Hook {
-	if workspace.Agent == "" {
+func sharedHooks(session contracts.Workspace) []contracts.Hook {
+	if session.Agent == "" {
 		return nil
 	}
-	return workspace.Hooks
+	return session.Hooks
 }
 
-func machineHooks(workspace contracts.Workspace) []contracts.Hook {
-	if workspace.Agent == "" {
-		return workspace.Hooks
+func machineHooks(session contracts.Workspace) []contracts.Hook {
+	if session.Agent == "" {
+		return session.Hooks
 	}
 	return nil
 }
@@ -87,9 +87,9 @@ func withHookGroups(settings object, hooks []contracts.Hook) (object, error) {
 	return settings.with(hooksKey, encodedHooks), nil
 }
 
-func writeLocalSettings(root *os.Root, workspace contracts.Workspace) error {
-	hooks := machineHooks(workspace)
-	selfTools := hasEnabledServer(workspace.Servers, selfToolsServer)
+func writeLocalSettings(root *os.Root, session contracts.Workspace) error {
+	hooks := machineHooks(session)
+	selfTools := hasEnabledServer(session.Servers, selfToolsServer)
 	if !selfTools && len(hooks) == 0 {
 		return nil
 	}
