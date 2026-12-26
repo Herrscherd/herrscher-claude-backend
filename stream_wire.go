@@ -111,6 +111,8 @@ const (
 	skillKey  = "skill"
 )
 
+const backgroundKey = "run_in_background"
+
 type toolInput struct {
 	detail         string
 	command        string
@@ -125,7 +127,7 @@ func readToolInput(name string, input json.RawMessage) toolInput {
 	}
 	read := toolInput{detail: detailOf(inputFields)}
 	if command, isText := inputFields[commandKey].(string); isText && name == shellTool {
-		read.command = command
+		read.command = shellCommandOf(command, inputFields)
 	}
 	if name == skillTool {
 		value, present := inputFields[skillKey]
@@ -134,6 +136,14 @@ func readToolInput(name string, input json.RawMessage) toolInput {
 		read.skillMalformed = present && !isText
 	}
 	return read
+}
+
+func shellCommandOf(command string, inputFields map[string]any) string {
+	background, isBool := inputFields[backgroundKey].(bool)
+	if !isBool || !background || strings.TrimSpace(command) == "" {
+		return command
+	}
+	return strings.TrimRight(command, " \t\r\n") + " &"
 }
 
 func detailOf(fields map[string]any) string {
