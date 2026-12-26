@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os/exec"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -300,7 +301,11 @@ func TestCompactUnavailableReasonOfASpawnFailure(t *testing.T) {
 	if err == nil {
 		t.Fatal("Compact with a missing binary succeeded")
 	}
-	assertUnavailableReason(t, err, "claude stream: start: fork/exec "+binary+": no such file or directory")
+	startErr := exec.CommandContext(t.Context(), binary).Start()
+	if startErr == nil {
+		t.Fatal("the missing binary started")
+	}
+	assertUnavailableReason(t, err, "claude stream: start: "+startErr.Error())
 }
 
 func assertUnavailableReason(t *testing.T, err error, wantReason string) {

@@ -27,3 +27,24 @@ jobs:
         run: git config --global url."https://x-access-token:${HERRSCHERD_READ_TOKEN}@github.com/Herrscherd/".insteadOf "https://github.com/Herrscherd/"
       - name: Quality chain of the go-book
         run: scripts/check.sh
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Reach the private Herrscherd modules
+        shell: bash
+        env:
+          HERRSCHERD_READ_TOKEN: ${{ secrets.HERRSCHERD_READ_TOKEN }}
+        run: git config --global url."https://x-access-token:${HERRSCHERD_READ_TOKEN}@github.com/Herrscherd/".insteadOf "https://github.com/Herrscherd/"
+      - name: Backend on Windows
+        shell: bash
+        run: |
+          approval_socket='Approval(Allow|AskerContext|Close|Denied|Directory|Relay|SocketDirChooses)|Askerless|BareSession|ClosedRelay|CompactWith(out)?Asker|DeletedWorkDir|FailedLaunch|OneShotRemoves|OneShotWith|OpenApprovalRelay|Relay(OpenFailure|Clears|CloseRemoves|Denies|Env|Forwards|Keeps)|RequirePrivateDir|ResumeIDWithDash'
+          shell_cli='ConfigFields|Discover(KeepsTheGateway|Reads|Refuses|Reports|Skips)|ErrorResultAfterInit|HookLine|InitLine|OneShotDeliversTurnContent|Probe(Deep|LoggedIn|NotLoggedIn)|RefusalBefore|Respond(DoesNotResendAPrompt|Resends)|TurnAfterADeath'
+          unix_files='ReadHistoryFindsATranscriptUnder|UnreadableCredentials|Workspace(NeverWrites|Tightens)'
+          go test -race -skip "^Test($approval_socket|$shell_cli|$unix_files)" .
