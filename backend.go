@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -165,19 +164,12 @@ func runCmd(ctx context.Context, cmdStr string, env map[string]string, prompt co
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out
-	if err := runWithoutLeftovers(cmd); err != nil {
+	err := cmd.Start()
+	if err == nil {
+		err = child.Wait(cmd)
+	}
+	if err != nil {
 		return out.String(), fmt.Errorf("oneshot backend %q: %w", fields[0], err)
 	}
 	return out.String(), nil
-}
-
-func runWithoutLeftovers(cmd *exec.Cmd) error {
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	waitErr := cmd.Wait()
-	if errors.Is(waitErr, exec.ErrWaitDelay) {
-		waitErr = nil
-	}
-	return errors.Join(waitErr, cmd.Cancel())
 }
