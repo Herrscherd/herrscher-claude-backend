@@ -37,6 +37,7 @@ type oauthCredentials struct {
 	ExpiresAt        int64  `json:"expiresAt"`
 	SubscriptionType string `json:"subscriptionType"`
 	RateLimitTier    string `json:"rateLimitTier"`
+	renewedAt        time.Time
 }
 
 func probeGetenv(access contracts.ProbeAccess) func(string) string {
@@ -65,7 +66,7 @@ func readOAuth(getenv func(string) string) (oauthCredentials, error) {
 	if dir == "" {
 		return oauthCredentials{}, fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, errNoOAuthLogin)
 	}
-	credentials, err := readCredentials(filepath.Join(dir, credentialsFileName))
+	credentials, modTime, err := readCredentials(filepath.Join(dir, credentialsFileName))
 	if errors.Is(err, fs.ErrNotExist) {
 		return oauthCredentials{}, fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, errNoOAuthLogin)
 	}
@@ -75,7 +76,9 @@ func readOAuth(getenv func(string) string) (oauthCredentials, error) {
 	if credentials.ClaudeAiOauth == nil {
 		return oauthCredentials{}, fmt.Errorf("%w: %w", contracts.ErrLimitsUnavailable, errNoOAuthLogin)
 	}
-	return *credentials.ClaudeAiOauth, nil
+	oauth := *credentials.ClaudeAiOauth
+	oauth.renewedAt = modTime
+	return oauth, nil
 }
 
 func usableToken(oauth oauthCredentials, now time.Time) (string, error) {
@@ -89,20 +92,24 @@ func usableToken(oauth oauthCredentials, now time.Time) (string, error) {
 	return token, nil
 }
 
-func readCredentials(path string) (credentialsFile, error) {
+func readCredentials(path string) (credentialsFile, time.Time, error) {
 	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
-		return credentialsFile{}, fmt.Errorf("open claude credentials directory: %w", err)
+		return credentialsFile{}, time.Time{}, fmt.Errorf("open claude credentials directory: %w", err)
 	}
 	defer closeAndLog(root)
 	file, err := root.Open(filepath.Base(path))
 	if err != nil {
-		return credentialsFile{}, fmt.Errorf("open claude credentials: %w", err)
+		return credentialsFile{}, time.Time{}, fmt.Errorf("open claude credentials: %w", err)
 	}
 	defer closeAndLog(file)
+	info, err := file.Stat()
+	if err != nil {
+		return credentialsFile{}, time.Time{}, fmt.Errorf("stat claude credentials: %w", err)
+	}
 	var credentials credentialsFile
 	if json.NewDecoder(io.LimitReader(file, credentialsMaxBodyBytes)).Decode(&credentials) != nil {
-		return credentialsFile{}, errCredentialsMalformed
+		return credentialsFile{}, time.Time{}, errCredentialsMalformed
 	}
-	return credentials, nil
+	return credentials, info.ModTime(), nil
 }
