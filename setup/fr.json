@@ -23,5 +23,25 @@
     "id": "claude.setup.key_hint",
     "description": "Setup screen: example of the API key",
     "other": "sk-ant-…"
+  },
+  {
+    "id": "claude.model.capable",
+    "description": "Description du modèle Claude le plus capable",
+    "other": "Le plus capable, raisonnement long"
+  },
+  {
+    "id": "claude.model.fast",
+    "description": "Description du modèle Claude rapide",
+    "other": "Rapide et solide pour le code courant"
+  },
+  {
+    "id": "claude.model.subagent",
+    "description": "Description du petit modèle Claude utilisé pour les sous-agents",
+    "other": "Sous-agents et tâches de fond"
+  },
+  {
+    "id": "claude.role.subagent",
+    "description": "Rôle d'un modèle Claude qui tourne comme sous-agent",
+    "other": "sous-agents"
   }
 ]

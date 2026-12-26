@@ -163,12 +163,12 @@ func specsFromCLI(models []cliModel) []contracts.ModelSpec {
 
 func specFromCLI(model *cliModel) contracts.ModelSpec {
 	modelID := cmp.Or(model.ResolvedModel, model.Value)
-	return contracts.ModelSpec{
+	return withModelFacts(contracts.ModelSpec{
 		ID:      modelID,
 		Label:   model.DisplayName,
 		Arg:     modelID,
 		Efforts: model.Efforts,
 		Route:   contracts.RouteNative,
 		Hidden:  model.Overflow,
-	}
+	}, modelID)
 }

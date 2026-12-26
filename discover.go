@@ -246,7 +246,7 @@ func specFromAPI(model apiModel, route contracts.Route) (contracts.ModelSpec, bo
 	if route == contracts.RouteGateway {
 		spec.ID = gatewayIDPrefix + model.ID
 	}
-	return spec, true
+	return withModelFacts(spec, model.ID), true
 }
 
 func efforts(effort apiEffort) []string {
