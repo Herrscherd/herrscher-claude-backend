@@ -150,7 +150,9 @@ func specsFromCLI(models []cliModel) []contracts.ModelSpec {
 	}
 	specs := make([]contracts.ModelSpec, 0, len(models))
 	seen := make(map[string]bool, len(models))
-	for _, spec := range append(named, unnamed...) {
+	ordered := append(named, unnamed...)
+	for index := range ordered {
+		spec := ordered[index]
 		if spec.ID == "" || seen[spec.ID] {
 			continue
 		}

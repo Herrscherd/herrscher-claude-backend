@@ -13,29 +13,30 @@ const (
 	keyRoleSubagent  = "claude.role.subagent"
 )
 
-type modelFamilyFacts struct {
-	description string
-	role        string
-}
-
-var familyFacts = map[string]modelFamilyFacts{
-	"opus":   {description: keyModelCapable},
-	"sonnet": {description: keyModelFast},
-	"haiku":  {description: keyModelSubagent, role: keyRoleSubagent},
-}
-
 func withModelFacts(spec contracts.ModelSpec, declaredID string) contracts.ModelSpec {
 	family, ok := claudeFamily(declaredID)
 	if !ok {
 		return spec
 	}
-	facts, known := familyFacts[family]
-	if !known {
+	description, role := factsOfFamily(family)
+	if description == "" {
 		return spec
 	}
-	spec.Description = facts.description
-	spec.Role = facts.role
+	spec.Description = description
+	spec.Role = role
 	return spec
+}
+
+func factsOfFamily(family string) (description, role string) {
+	switch family {
+	case "opus":
+		return keyModelCapable, ""
+	case "sonnet":
+		return keyModelFast, ""
+	case "haiku":
+		return keyModelSubagent, keyRoleSubagent
+	}
+	return "", ""
 }
 
 func claudeFamily(declaredID string) (string, bool) {

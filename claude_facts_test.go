@@ -9,9 +9,10 @@ import (
 
 func registeredClaude(t *testing.T) contracts.Plugin {
 	t.Helper()
-	for _, plugin := range contracts.Default.Plugins() {
-		if plugin.Manifest.Kind == backendKind {
-			return plugin
+	plugins := contracts.Default.Plugins()
+	for index := range plugins {
+		if plugins[index].Manifest.Kind == backendKind {
+			return plugins[index]
 		}
 	}
 	t.Fatalf("the claude plugin is not registered")
