@@ -565,7 +565,7 @@ func TestTodoWriteDoesNotClaimItsID(t *testing.T) {
 		Kind:     contracts.BackendKindTool,
 		Tool:     "Bash",
 		Detail:   "go test ./...",
-		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", Detail: "go test ./...", State: contracts.ToolCallStarted},
+		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", Detail: "go test ./...", Command: "go test ./...", State: contracts.ToolCallStarted},
 	}
 	if !sameEvent(t, got[1], startWant) {
 		t.Fatalf("start = %+v, want the Bash call to start under toolu_01: %+v", got[1], startWant)
