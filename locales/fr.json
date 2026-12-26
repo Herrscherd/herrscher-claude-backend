@@ -12,7 +12,7 @@
   {
     "id": "setting.effort",
     "description": "Aide du réglage effort, passé au CLI en --effort sauf si la session en nomme un",
-    "other": "effort de raisonnement : low, medium, high, xhigh ou max"
+    "other": "effort de raisonnement : low, medium, high, xhigh ou max"
   },
   {
     "id": "setting.stream",

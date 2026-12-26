@@ -19,7 +19,7 @@ const nonBreakingSpace = " "
 
 func allMessageKeys() []string {
 	return []string{
-		keySettingCmd, keySettingModel, keySettingStream, keySettingDir, keySettingKind, keySettingEnv, keySettingSkillRoot, keySettingLibraryRoot,
+		keySettingCmd, keySettingModel, keySettingEffort, keySettingStream, keySettingDir, keySettingKind, keySettingEnv, keySettingSkillRoot, keySettingLibraryRoot,
 		keyGatewayPairIncomplete,
 		keyApprovalUnreachable, keyApprovalNoTurn, keyApprovalMismatch, keyApprovalOpenFailed, keyApprovalPathTooLong, keyApprovalDirFailed,
 		keyModelsRefused, keyModelsPagination, keyModelsTooMany, keyModelsRedirect, keyModelsUnanswered,
@@ -184,6 +184,7 @@ func TestEnglishMessages(t *testing.T) {
 	want := map[string]string{
 		keySettingCmd:            "base command to run the agent",
 		keySettingModel:          "model override",
+		keySettingEffort:         "reasoning effort: low, medium, high, xhigh or max",
 		keySettingStream:         "stream-json mode (false to disable)",
 		keySettingDir:            "working directory",
 		keySettingKind:           "backend kind",
@@ -211,6 +212,7 @@ func TestFrenchMessages(t *testing.T) {
 	want := map[string]string{
 		keySettingCmd:            "commande de base qui lance l'agent",
 		keySettingModel:          "remplacement du modèle",
+		keySettingEffort:         "effort de raisonnement" + nonBreakingSpace + ": low, medium, high, xhigh ou max",
 		keySettingStream:         "mode stream-json (false pour le désactiver)",
 		keySettingDir:            "dossier de travail",
 		keySettingKind:           "type de backend",
@@ -290,6 +292,7 @@ func TestSettingHelpEqualsEnglishCatalog(t *testing.T) {
 	keys := map[string]string{
 		"cmd":          keySettingCmd,
 		"model":        keySettingModel,
+		"effort":       keySettingEffort,
 		"stream":       keySettingStream,
 		"dir":          keySettingDir,
 		"kind":         keySettingKind,

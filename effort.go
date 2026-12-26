@@ -8,13 +8,15 @@ import (
 
 const effortFlag = "--effort"
 
-var (
-	ErrUnknownEffort = errors.New("effort must be one of low, medium, high, xhigh or max")
-	cliEfforts       = []string{"low", "medium", "high", "xhigh", "max"}
-)
+// ErrUnknownEffort is returned when the effort setting names no level the claude CLI accepts.
+var ErrUnknownEffort = errors.New("effort must be one of low, medium, high, xhigh or max")
+
+func cliEfforts() []string {
+	return []string{"low", "medium", "high", "xhigh", "max"}
+}
 
 func checkEffort(effort string) error {
-	if effort == "" || slices.Contains(cliEfforts, effort) {
+	if effort == "" || slices.Contains(cliEfforts(), effort) {
 		return nil
 	}
 	return ErrUnknownEffort
