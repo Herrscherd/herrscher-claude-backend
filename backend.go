@@ -42,6 +42,8 @@ type Config struct {
 
 	ResumeID string
 
+	Effort string
+
 	// Env is injected into the child process's environment at every spawn. It
 	// carries gateway credentials and is NEVER persisted or logged: that is
 	// what distinguishes it from Cmd, which ends up in state.json and in `ps`.
@@ -138,12 +140,15 @@ func NewBackend(ctx context.Context, cfg Config) (contracts.Backend, error) {
 	if err := checkGatewayPair(cfg.Env); err != nil {
 		return nil, err
 	}
+	if err := checkEffort(cfg.Effort); err != nil {
+		return nil, err
+	}
 	switch resolveBackend(cfg.Kind, cfg.Stream) {
 	case "oneshot":
 		if strings.TrimSpace(cfg.Cmd) == "" {
 			return nil, ErrOneshotNeedsCmd
 		}
-		cmdStr, env := cfg.Cmd, cfg.Env
+		cmdStr, env := oneShotCommand(cfg), cfg.Env
 		return &oneShotResponder{run: func(ctx context.Context, p contracts.Prompt) (string, error) {
 			return runOneShot(ctx, cmdStr, env, p)
 		}}, nil
@@ -153,7 +158,7 @@ func NewBackend(ctx context.Context, cfg Config) (contracts.Backend, error) {
 }
 
 func configuredStreamArgv(cfg Config) []string {
-	return withMCPConfig(withAddDirs(streamBase(strings.Fields(cfg.Cmd)), cfg.SkillRoot, cfg.LibraryRoot), cfg.Env)
+	return withMCPConfig(withAddDirs(withEffortFlag(streamBase(strings.Fields(cfg.Cmd)), cfg.Effort), cfg.SkillRoot, cfg.LibraryRoot), cfg.Env)
 }
 
 func runCmd(ctx context.Context, cmdStr string, env map[string]string, prompt contracts.Prompt) (string, error) {

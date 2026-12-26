@@ -15,6 +15,7 @@ var localeFiles embed.FS
 const (
 	keySettingCmd            = "setting.cmd"
 	keySettingModel          = "setting.model"
+	keySettingEffort         = "setting.effort"
 	keySettingStream         = "setting.stream"
 	keySettingDir            = "setting.dir"
 	keySettingKind           = "setting.kind"

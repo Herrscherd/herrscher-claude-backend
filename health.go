@@ -49,6 +49,20 @@ type probeTurn struct {
 }
 
 func probe(ctx context.Context, access contracts.ProbeAccess) contracts.ProbeReport {
+	report := probeStatus(ctx, access)
+	report.Version = cliVersion(ctx, probeEnv(probeGetenv(access)), probeBinary(access.Config))
+	return report
+}
+
+func cliVersion(ctx context.Context, env []string, binary string) string {
+	output, err := child.Command{Argv: []string{binary, "--version"}, Env: env}.Capture(ctx, "", child.CaptureLimit)
+	if err != nil {
+		return ""
+	}
+	return health.Version(output.Stdout)
+}
+
+func probeStatus(ctx context.Context, access contracts.ProbeAccess) contracts.ProbeReport {
 	started := time.Now()
 	binary := probeBinary(access.Config)
 	env := probeEnv(probeGetenv(access))
