@@ -113,6 +113,7 @@ const (
 
 type toolInput struct {
 	detail         string
+	command        string
 	skill          string
 	skillMalformed bool
 }
@@ -123,6 +124,9 @@ func readToolInput(name string, input json.RawMessage) toolInput {
 		return toolInput{}
 	}
 	read := toolInput{detail: detailOf(inputFields)}
+	if name == shellTool {
+		read.command, _ = inputFields[commandKey].(string)
+	}
 	if name == skillTool {
 		value, present := inputFields[skillKey]
 		text, isText := value.(string)

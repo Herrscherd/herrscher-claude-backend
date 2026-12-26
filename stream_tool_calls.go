@@ -38,7 +38,7 @@ func (p *turnParser) toolStart(block contentBlock) contracts.BackendEvent {
 }
 
 func (p *turnParser) startedCall(id, tool string, read toolInput) *contracts.ToolCall {
-	call := contracts.ToolCall{ID: id, Tool: tool, Detail: read.detail, State: contracts.ToolCallStarted}
+	call := contracts.ToolCall{ID: id, Tool: tool, Detail: read.detail, Command: read.command, State: contracts.ToolCallStarted}
 	if read.skillMalformed {
 		p.warnSkillRefused()
 	}
