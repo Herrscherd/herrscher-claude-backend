@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/Herrscherd/herrscher-backend-kit/child"
@@ -150,7 +151,9 @@ func specsFromCLI(models []cliModel) []contracts.ModelSpec {
 	}
 	specs := make([]contracts.ModelSpec, 0, len(models))
 	seen := make(map[string]bool, len(models))
-	for _, spec := range append(named, unnamed...) {
+	ordered := slices.Concat(named, unnamed)
+	for index := range ordered {
+		spec := ordered[index]
 		if spec.ID == "" || seen[spec.ID] {
 			continue
 		}
@@ -163,12 +166,12 @@ func specsFromCLI(models []cliModel) []contracts.ModelSpec {
 
 func specFromCLI(model *cliModel) contracts.ModelSpec {
 	modelID := cmp.Or(model.ResolvedModel, model.Value)
-	return contracts.ModelSpec{
+	return withModelFacts(contracts.ModelSpec{
 		ID:      modelID,
 		Label:   model.DisplayName,
 		Arg:     modelID,
 		Efforts: model.Efforts,
 		Route:   contracts.RouteNative,
 		Hidden:  model.Overflow,
-	}
+	}, modelID)
 }

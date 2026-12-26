@@ -18,6 +18,8 @@ func init() {
 			Logo:        "claude",
 			Category:    contracts.CategoryBackend,
 			Status:      contracts.StatusLive,
+			Maker:       "Anthropic",
+			Access:      contracts.AccessBoth,
 			Config: []contracts.Setting{
 				{Key: "cmd", Env: envClaudeCmd, Help: texts.english(keySettingCmd), Default: backendKind},
 				{Key: "model", Env: "CLAUDE_MODEL", Help: texts.english(keySettingModel)},
