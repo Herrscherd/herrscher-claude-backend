@@ -44,7 +44,7 @@ jobs:
       - name: Backend on Windows
         shell: bash
         run: |
-          approval_socket='Approval(Allow|AskerContext|Close|Denied|Directory|Relay|SocketDirChooses)|Askerless|BareSession|ClosedRelay|CompactWith(out)?Asker|DeletedWorkDir|FailedLaunch|OneShotRemoves|OneShotWith|OpenApprovalRelay|Relay(OpenFailure|Clears|CloseRemoves|Denies|Env|Forwards|Keeps)|RequirePrivateDirAccepts|ResumeIDWithDash'
-          shell_cli='BackendConfigCarries|ConfigFields|Discover(KeepsTheGateway|Reads|Refuses|Reports|Skips)|ErrorResultAfterInit|FactoryCarries|GatewaySpawn|HookLine|InitLine|NativeSpawn|OAuthChild(Loses|Overlay)|OneShotDelivers|Probe(Deep|LoggedIn|NotLoggedIn)|RefusalBefore|Respond(DoesNotResendAPrompt|Resends)|RunCmd|TurnAfterADeath|WithoutOAuth'
-          unix_files='ReadHistoryFindsATranscriptUnder|Workspace(NeverWrites|Tightens)'
+          approval_socket='Approval(Allow|AskerContext|Close|Denied|Directory|Relay|SocketDirChooses)|Askerless|BareSession|ClosedRelay|CompactWith(out)?Asker|DeletedWorkDir|FailedLaunch|OneShotRemoves|OneShotWith|OpenApprovalRelay|Relay(OpenFailure|Clears|CloseRemoves|Denies|Env|Forwards|Keeps)|RequirePrivateDir|ResumeIDWithDash'
+          shell_cli='ConfigFields|Discover(KeepsTheGateway|Reads|Refuses|Reports|Skips)|ErrorResultAfterInit|HookLine|InitLine|OneShotDeliversTurnContent|Probe(Deep|LoggedIn|NotLoggedIn)|RefusalBefore|Respond(DoesNotResendAPrompt|Resends)|TurnAfterADeath'
+          unix_files='ReadHistoryFindsATranscriptUnder|UnreadableCredentials|Workspace(NeverWrites|Tightens)'
           go test -race -skip "^Test($approval_socket|$shell_cli|$unix_files)" .
