@@ -32,6 +32,7 @@ type turnParser struct {
 	calls                toolcall.Tracker
 	flagWarning          onceWarning
 	unclaimedTaskWarning onceWarning
+	skillWarning         onceWarning
 	onSessionID          func(string)
 	apiError             string
 	textEmitted          bool

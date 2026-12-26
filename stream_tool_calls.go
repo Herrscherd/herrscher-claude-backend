@@ -13,6 +13,7 @@ const maxToolErrorRunes = 200
 const (
 	flagMessage          = "tool_result is_error is not a boolean, its call keeps only its start"
 	unclaimedTaskMessage = "a Task has an ID the turn cannot record or already holds, it starts no subagent"
+	skillRefusedMessage  = "a Skill call names no usable skill, its call keeps none"
 )
 
 type onceWarning struct {
@@ -28,12 +29,37 @@ func (w *onceWarning) claim() bool {
 }
 
 func (p *turnParser) toolStart(block contentBlock) contracts.BackendEvent {
-	detail := toolDetail(block.Input)
-	event := contracts.BackendEvent{Kind: contracts.BackendKindTool, Tool: block.Name, Detail: detail}
+	read := readToolInput(block.Name, block.Input)
+	event := contracts.BackendEvent{Kind: contracts.BackendKindTool, Tool: block.Name, Detail: read.detail}
 	if p.calls.Begin(block.ID, block.Name) {
-		event.ToolCall = &contracts.ToolCall{ID: block.ID, Tool: block.Name, Detail: detail, State: contracts.ToolCallStarted}
+		event.ToolCall = p.startedCall(block.ID, block.Name, read)
 	}
 	return event
+}
+
+func (p *turnParser) startedCall(id, tool string, read toolInput) *contracts.ToolCall {
+	call := contracts.ToolCall{ID: id, Tool: tool, Detail: read.detail, State: contracts.ToolCallStarted}
+	if read.skillMalformed {
+		p.warnSkillRefused()
+	}
+	if read.skill == "" {
+		return &call
+	}
+	withSkill := call
+	withSkill.Skill = read.skill
+	if withSkill.Validate() == nil {
+		return &withSkill
+	}
+	if call.Validate() == nil {
+		p.warnSkillRefused()
+	}
+	return &call
+}
+
+func (p *turnParser) warnSkillRefused() {
+	if p.skillWarning.claim() {
+		slog.Warn(skillRefusedMessage)
+	}
 }
 
 func (p *turnParser) toolFinish(block toolResultBlock) (contracts.BackendEvent, bool) {

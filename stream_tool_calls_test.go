@@ -751,3 +751,115 @@ func TestEveryEmittedToolCallIsValid(t *testing.T) {
 		t.Fatalf("starts = %d, dones = %d, want 2 and 2: %+v", starts, ends, got)
 	}
 }
+
+func skillStartLine(id, input string) string {
+	return fmt.Sprintf(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":%q,"name":"Skill","input":%s}]},"session_id":"s"}`, id, input)
+}
+
+func TestSkillToolStartCarriesTheSkillItOpens(t *testing.T) {
+	got := collectLines(t, skillStartLine("toolu_skill", `{"skill":"lint"}`))
+	if len(got) != 1 || got[0].ToolCall == nil || got[0].ToolCall.Skill != "lint" || got[0].ToolCall.State != contracts.ToolCallStarted {
+		t.Fatalf("events = %+v, want one started call with skill lint", got)
+	}
+}
+
+func TestSkillToolStartKeepsOnlyUsableSkillNames(t *testing.T) {
+	cases := map[string]string{
+		"absent skill":        `{}`,
+		"blank skill":         `{"skill":"   "}`,
+		"control char":        `{"skill":"li\nnt"}`,
+		"skill of wrong type": `{"skill":["lint"]}`,
+	}
+	for name, input := range cases {
+		t.Run(name, func(t *testing.T) {
+			got := collectLines(t, skillStartLine("toolu_skill", input))
+			if len(got) != 1 || got[0].ToolCall == nil {
+				t.Fatalf("events = %+v, want the call still emitted without a skill", got)
+			}
+			if got[0].ToolCall.Skill != "" {
+				t.Fatalf("Skill = %q, want empty", got[0].ToolCall.Skill)
+			}
+		})
+	}
+}
+
+func TestSkillFieldOnAnotherToolIsIgnored(t *testing.T) {
+	const bash = `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_bash","name":"Bash","input":{"command":"ls","skill":"lint"}}]},"session_id":"s"}`
+	got := collectLines(t, bash)
+	if len(got) != 1 || got[0].ToolCall == nil || got[0].ToolCall.Skill != "" {
+		t.Fatalf("events = %+v, want a Bash call without a skill", got)
+	}
+}
+
+func TestSkillDetailIsNeverTheSkillName(t *testing.T) {
+	got := collectLines(t, skillStartLine("toolu_skill", `{"skill":"lint","args":"--fix"}`))
+	if len(got) != 1 || got[0].Detail != "" || got[0].ToolCall == nil || got[0].ToolCall.Detail != "" || got[0].ToolCall.Skill != "lint" {
+		t.Fatalf("events = %+v, want a skill lint call with an empty detail", got)
+	}
+}
+
+func TestSkillToolWithUnusableInputKeepsTheCallWithoutAWarning(t *testing.T) {
+	cases := map[string]string{
+		"null input":      `null`,
+		"array input":     `["lint"]`,
+		"string input":    `"lint"`,
+		"absent skill":    `{}`,
+		"absent with arg": `{"args":"--fix"}`,
+	}
+	for name, input := range cases {
+		t.Run(name, func(t *testing.T) {
+			logs := captureDefaultLog(t)
+			got := collectLines(t, skillStartLine("toolu_skill", input))
+			if len(got) != 1 || got[0].ToolCall == nil || got[0].ToolCall.Skill != "" {
+				t.Fatalf("events = %+v, want the call emitted without a skill", got)
+			}
+			if strings.Contains(logs.String(), skillRefusedMessage) {
+				t.Fatalf("logs = %s, want no skill warning for %s", logs, input)
+			}
+		})
+	}
+}
+
+func TestSkillFieldOfAnotherTypeWarnsOncePerTurn(t *testing.T) {
+	logs := captureDefaultLog(t)
+	got := collectLines(t,
+		skillStartLine("toolu_one", `{"skill":5}`),
+		skillStartLine("toolu_two", `{"skill":["lint"]}`),
+	)
+	if len(got) != 2 || got[0].ToolCall == nil || got[1].ToolCall == nil {
+		t.Fatalf("events = %+v, want two calls emitted", got)
+	}
+	if n := strings.Count(logs.String(), skillRefusedMessage); n != 1 {
+		t.Fatalf("skill warnings = %d, want one per turn; logs = %s", n, logs)
+	}
+}
+
+func TestRefusedSkillWarnsOncePerTurnWithoutTheValue(t *testing.T) {
+	const secret = "token=sk-live-7f3a9c"
+	logs := captureDefaultLog(t)
+	got := collectLines(t,
+		skillStartLine("toolu_blank", `{"skill":"   "}`),
+		skillStartLine("toolu_secret", `{"skill":"`+secret+`\nlint"}`),
+	)
+	if len(got) != 2 || got[0].ToolCall == nil || got[1].ToolCall == nil || got[0].ToolCall.Skill != "" || got[1].ToolCall.Skill != "" {
+		t.Fatalf("events = %+v, want two calls emitted without a skill", got)
+	}
+	if n := strings.Count(logs.String(), skillRefusedMessage); n != 1 {
+		t.Fatalf("skill warnings = %d, want one per turn; logs = %s", n, logs)
+	}
+	if strings.Contains(logs.String(), "sk-live") {
+		t.Fatalf("logs = %s, want no refused skill value", logs)
+	}
+}
+
+func TestRefusalOfAnotherCauseIsNotAnnouncedAsASkill(t *testing.T) {
+	logs := captureDefaultLog(t)
+	p := newTurnParser()
+	call := p.startedCall("", "Skill", toolInput{skill: "lint"})
+	if call == nil || call.Skill != "" {
+		t.Fatalf("startedCall = %+v, want the call kept without a skill", call)
+	}
+	if strings.Contains(logs.String(), skillRefusedMessage) {
+		t.Fatalf("logs = %s, want no skill warning when the call is refused for its ID", logs)
+	}
+}
