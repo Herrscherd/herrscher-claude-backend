@@ -106,16 +106,35 @@ func parseAgent(toolUseID string, input json.RawMessage) contracts.Subagent {
 	return contracts.Subagent{ID: toolUseID, Name: name, Kind: agentInput.SubagentType, State: stateActive}
 }
 
-func toolDetail(input json.RawMessage) string {
-	if len(input) == 0 {
-		return ""
-	}
+const (
+	skillTool = "Skill"
+	skillKey  = "skill"
+)
+
+type toolInput struct {
+	detail         string
+	skill          string
+	skillMalformed bool
+}
+
+func readToolInput(name string, input json.RawMessage) toolInput {
 	var inputFields map[string]any
-	if json.Unmarshal(input, &inputFields) != nil {
-		return ""
+	if len(input) == 0 || json.Unmarshal(input, &inputFields) != nil {
+		return toolInput{}
 	}
+	read := toolInput{detail: detailOf(inputFields)}
+	if name == skillTool {
+		value, present := inputFields[skillKey]
+		text, isText := value.(string)
+		read.skill = text
+		read.skillMalformed = present && !isText
+	}
+	return read
+}
+
+func detailOf(fields map[string]any) string {
 	for _, k := range []string{commandKey, "file_path", "path", "pattern", "query", "url", "description", "prompt"} {
-		if s, ok := inputFields[k].(string); ok && s != "" {
+		if s, ok := fields[k].(string); ok && s != "" {
 			return s
 		}
 	}
