@@ -16,6 +16,7 @@ const (
 	usageTone              = 0xe08a6a
 	anthropicBaseURL       = "https://api.anthropic.com"
 	skillsDir              = nativeConfigDirName + "/skills"
+	loginIssuer            = "claude.ai"
 )
 
 func backendDeclaration() *contracts.BackendDeclaration {
@@ -23,6 +24,7 @@ func backendDeclaration() *contracts.BackendDeclaration {
 		Login: contracts.LoginDeclaration{
 			Command: []string{backendKind, "auth", "login"},
 			Form:    contracts.LoginBrowser,
+			Issuer:  loginIssuer,
 		},
 		Status:  []string{backendKind, "auth", "status"},
 		Install: []string{"npm", "install", "-g", "@anthropic-ai/claude-code"},
@@ -43,6 +45,7 @@ func backendDeclaration() *contracts.BackendDeclaration {
 			Env:          envClaudeCodeOAuth,
 			VaultPrefix:  claudeOAuthVaultPrefix,
 			SetupCommand: []string{backendKind, "setup-token"},
+			Issuer:       loginIssuer,
 		},
 		Usage: contracts.UsageDeclaration{
 			Name:  usageName,

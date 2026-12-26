@@ -77,12 +77,12 @@ func limitsFrom(ctx context.Context, access contracts.ProbeAccess, client *http.
 	plan := planName(oauth.SubscriptionType, oauth.RateLimitTier)
 	windows, err := limitsFromReport(report, access.Models)
 	if errors.Is(err, errUsageUnknown) && plan != "" {
-		return contracts.LimitReport{Plan: plan}, nil
+		return contracts.LimitReport{Plan: plan, RenewedAt: oauth.renewedAt}, nil
 	}
 	if err != nil {
 		return contracts.LimitReport{}, limitsUnavailable(err)
 	}
-	return contracts.LimitReport{Plan: plan, Limits: windows}, nil
+	return contracts.LimitReport{Plan: plan, Limits: windows, RenewedAt: oauth.renewedAt}, nil
 }
 
 func limitsUnavailable(cause error) error {
