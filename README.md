@@ -169,21 +169,20 @@ cancellation of the context (`cmd.Cancel`) signal it before the leader is
 reaped: the `claude` process is then still a zombie, which keeps its pid, and so
 the group id, from being reused. Only the commands that run to their end (the
 oneshot turn, the health probe and the model listing) signal it after `Wait` has
-reaped the leader. From that point
-Linux does not hand out an id while a live process of the group still uses it,
-so the group is protected as long as one of its members lives. The one
-remaining risk is that the group has already emptied when the signal is sent
-and another process group takes the same id before it: that group would then
-be signalled.
+reaped the leader. From that point Linux does not hand out an id while a live
+process of the group still uses it, so the group is protected as long as one of
+its members lives. The one remaining risk is that the group has already emptied
+when the signal is sent and another process group takes the same id before it:
+that group would then be signalled.
 
-Output pipes are read until they close, and the wait for them is bounded by
-one second after the `claude` process exits or is cancelled.
-A oneshot turn whose process exits successfully while a descendant still holds
-its stdout open keeps the output it has read and returns no error. Such a turn
-returns about one second after the exit, then the group is killed. The health
-probe has the same one-second bound. The worst case is 40 MiB of line buffers
-per session: while a line grows to its bound, the reader keeps its previous 8
-MiB buffer alive beside the new 16 MiB one, on top of the consumer's full line.
+Output pipes are read until they close, and the wait for them is bounded by one
+second after the `claude` process exits or is cancelled. A oneshot turn whose
+process exits successfully while a descendant still holds its stdout open keeps
+the output it has read and returns no error. Such a turn returns about one
+second after the exit, then the group is killed. The health probe has the same
+one-second bound. The worst case is 40 MiB of line buffers per session: while a
+line grows to its bound, the reader keeps its previous 8 MiB buffer alive beside
+the new 16 MiB one, on top of the consumer's full line.
 
 `oneshot` runs `CLAUDE_CMD` fresh for every message, with the content piped on
 stdin and never appended as an argument, so it is sent once and neither the
@@ -554,10 +553,11 @@ with the account environment, the profile env merged over the host env. Logged
 out is `off`, with the remedy `herrscher account add claude <name>` for a
 profile or `claude auth login` for the native account. Logged in is `ok` with
 the latency of the check. With `Deep` it also runs one turn of one token on the
-model the host names as the cheapest it knows, or on the CLI's default model when
-it names none, with no tool: a rate limit is `degraded`, refused
+model the host names as the cheapest it knows, or on the CLI's default model
+when it names none, with no tool: a rate limit is `degraded`, refused
 credentials are `down`, a server error is `degraded`, and a missing CLI is
-`down`.
+`down`. The first 256 KiB of the output of each command are kept, the rest is
+read and dropped, so a longer answer is unreadable and `down`.
 
 `Limits` returns a `LimitReport`. Its `Plan` is the plan name the claude CLI
 shows, read from `subscriptionType` and `rateLimitTier` of the same

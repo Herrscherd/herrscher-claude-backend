@@ -97,7 +97,14 @@ func readCLI(ctx context.Context, getenv func(string) string, stdin string, args
 	}
 	defer run.Stop()
 	output, readErr := child.Read(run, readCLIListing)
-	return output, errors.Join(child.IgnoreCut(readErr), run.Wait())
+	waitErr := run.Wait()
+	if errors.Is(readErr, errCLIListingTooLarge) {
+		return nil, errCLIListingTooLarge
+	}
+	if err := errors.Join(child.IgnoreCut(readErr), waitErr); err != nil {
+		return output, errors.Join(err, ctx.Err())
+	}
+	return output, nil
 }
 
 func readCLIListing(output io.Reader) ([]byte, error) {
