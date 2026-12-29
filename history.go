@@ -4,9 +4,10 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
-var _ contracts.HistoryEditor = (*streamResponder)(nil)
+var _ backend.HistoryEditor = (*streamResponder)(nil)
 
 func (r *streamResponder) ReadHistory(ctx context.Context) (contracts.History, error) {
 	r.turnMu.Lock()

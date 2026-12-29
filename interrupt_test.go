@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type discardWriteCloser struct{}
@@ -23,7 +24,7 @@ func TestInterrupt_PreservesSessionForResume(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	go mustWriteString(t, pw, `{"type":"assistant","message":{"content":[{"type":"text","text":"working"}]}}`+"\n")
 
-	onEvent := func(contracts.BackendEvent) { cancel() }
+	onEvent := func(backend.Event) { cancel() }
 	if _, err := respondWithin(ctx, t, r, contracts.Prompt{Content: "hi"}, onEvent); err == nil {
 		t.Fatal("expected a cancellation error from the interrupted turn")
 	}

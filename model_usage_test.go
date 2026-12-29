@@ -4,11 +4,12 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func TestResultLineCarriesPerModelUsage(t *testing.T) {
-	var events []contracts.BackendEvent
-	collect := func(e contracts.BackendEvent) { events = append(events, e) }
+	var events []backend.Event
+	collect := func(e backend.Event) { events = append(events, e) }
 	p := newTurnParser()
 
 	result := []byte(`{"type":"result","session_id":"s1","result":"done","total_cost_usd":0.0042,"usage":{"input_tokens":100,"output_tokens":250},` +
@@ -38,8 +39,8 @@ func TestResultLineCarriesPerModelUsage(t *testing.T) {
 }
 
 func TestResultLineWithoutModelUsageHasNoModels(t *testing.T) {
-	var events []contracts.BackendEvent
-	collect := func(e contracts.BackendEvent) { events = append(events, e) }
+	var events []backend.Event
+	collect := func(e backend.Event) { events = append(events, e) }
 	p := newTurnParser()
 
 	result := []byte(`{"type":"result","session_id":"s1","result":"done","total_cost_usd":0.0042}`)

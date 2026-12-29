@@ -13,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -109,7 +110,7 @@ func TestCloseFromResetCallbackDoesNotRespawn(t *testing.T) {
 	}
 	r.sess = newStreamSession(&spyWriteCloser{}, strings.NewReader(""))
 	var closeErr error
-	onEvent := func(e contracts.BackendEvent) {
+	onEvent := func(e backend.Event) {
 		if e.Kind == "reset" {
 			closeErr = returnWithin(t, "Close", r.Close)
 		}
@@ -136,7 +137,7 @@ func TestCloseFromATextEventDoesNotRetry(t *testing.T) {
 	r.sess = newStreamSession(&spyWriteCloser{}, strings.NewReader(partialAssistantLine))
 	resets := 0
 	var closeErr error
-	onEvent := func(e contracts.BackendEvent) {
+	onEvent := func(e backend.Event) {
 		switch e.Kind {
 		case "text":
 			closeErr = returnWithin(t, "Close", r.Close)

@@ -5,10 +5,11 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 var (
-	_ contracts.Compactor   = (*streamResponder)(nil)
+	_ backend.Compactor     = (*streamResponder)(nil)
 	_ contracts.NoticeError = (*compactUnavailableError)(nil)
 )
 
@@ -37,22 +38,22 @@ func (e *compactUnavailableError) Notice() contracts.Notice {
 	}
 }
 
-func (r *streamResponder) Compact(ctx context.Context, req contracts.CompactRequest, onEvent func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func (r *streamResponder) Compact(ctx context.Context, req backend.CompactRequest, onEvent func(backend.Event)) (backend.CompactResult, error) {
 	r.turnMu.Lock()
 	defer r.turnMu.Unlock()
 	endTurn, err := r.beginApprovalTurn(ctx, req.Session.Language)
 	if err != nil {
-		return contracts.CompactResult{}, &compactUnavailableError{cause: localizeTurnEnd(req.Session.Language, err)}
+		return backend.CompactResult{}, &compactUnavailableError{cause: localizeTurnEnd(req.Session.Language, err)}
 	}
 	defer endTurn()
 	turn, err := r.runTurn(ctx, compactMessage(req.Instruction), onEvent)
 	if err != nil {
-		return contracts.CompactResult{}, &compactUnavailableError{cause: localizeTurnEnd(req.Session.Language, err)}
+		return backend.CompactResult{}, &compactUnavailableError{cause: localizeTurnEnd(req.Session.Language, err)}
 	}
 	if turn.IsError {
-		return contracts.CompactResult{}, &compactUnavailableError{cause: errFromTurn(turn, turn.SessionID, errTurnReported.Error())}
+		return backend.CompactResult{}, &compactUnavailableError{cause: errFromTurn(turn, turn.SessionID, errTurnReported.Error())}
 	}
-	return contracts.CompactResult{
+	return backend.CompactResult{
 		Note:   compactNote,
 		Notice: contracts.Notice{Code: contracts.CodeCompacted},
 	}, nil

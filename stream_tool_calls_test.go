@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -24,8 +25,8 @@ func TestToolCallStartCarriesTheToolUseID(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("want one event, got %+v", got)
 	}
-	want := contracts.BackendEvent{
-		Kind:     contracts.BackendKindTool,
+	want := backend.Event{
+		Kind:     backend.KindTool,
 		Tool:     "Bash",
 		Detail:   "go test ./...",
 		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", Detail: "go test ./...", Command: "go test ./...", State: contracts.ToolCallStarted},
@@ -100,8 +101,8 @@ func TestEmptyToolResultIsMeasuredAsZeroBytes(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("want two events, got %+v", got)
 	}
-	want := contracts.BackendEvent{
-		Kind:     contracts.BackendKindToolDone,
+	want := backend.Event{
+		Kind:     backend.KindToolDone,
 		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: sizeOf(0)},
 	}
 	if !sameEvent(t, got[1], want) {
@@ -114,8 +115,8 @@ func TestSuccessfulToolResultClosesTheCall(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("want two events, got %+v", got)
 	}
-	want := contracts.BackendEvent{
-		Kind:     contracts.BackendKindToolDone,
+	want := backend.Event{
+		Kind:     backend.KindToolDone,
 		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: sizeOf(16)},
 	}
 	if !sameEvent(t, got[1], want) {
@@ -129,8 +130,8 @@ func TestToolResultCarriesTheBytesOfItsTextOnly(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("want two events, got %+v", got)
 	}
-	want := contracts.BackendEvent{
-		Kind:     contracts.BackendKindToolDone,
+	want := backend.Event{
+		Kind:     backend.KindToolDone,
 		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: sizeOf(6)},
 	}
 	if !sameEvent(t, got[1], want) {
@@ -144,8 +145,8 @@ func TestSeparatorBetweenTextBlocksIsNotCounted(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("want two events, got %+v", got)
 	}
-	want := contracts.BackendEvent{
-		Kind:     contracts.BackendKindToolDone,
+	want := backend.Event{
+		Kind:     backend.KindToolDone,
 		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: sizeOf(2)},
 	}
 	if !sameEvent(t, got[1], want) {
@@ -159,8 +160,8 @@ func TestAbsentToolResultContentIsNotMeasured(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("want two events, got %+v", got)
 	}
-	want := contracts.BackendEvent{
-		Kind:     contracts.BackendKindToolDone,
+	want := backend.Event{
+		Kind:     backend.KindToolDone,
 		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded},
 	}
 	if !sameEvent(t, got[1], want) {
@@ -174,8 +175,8 @@ func TestNullToolResultContentIsNotMeasured(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("want two events, got %+v", got)
 	}
-	want := contracts.BackendEvent{
-		Kind:     contracts.BackendKindToolDone,
+	want := backend.Event{
+		Kind:     backend.KindToolDone,
 		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded},
 	}
 	if !sameEvent(t, got[1], want) {
@@ -195,8 +196,8 @@ func TestUnexpectedShapeToolResultContentIsNotMeasured(t *testing.T) {
 			if len(got) != 2 {
 				t.Fatalf("want two events, got %+v", got)
 			}
-			want := contracts.BackendEvent{
-				Kind:     contracts.BackendKindToolDone,
+			want := backend.Event{
+				Kind:     backend.KindToolDone,
 				ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded},
 			}
 			if !sameEvent(t, got[1], want) {
@@ -221,8 +222,8 @@ func TestUnreadableToolResultElementIsNotMeasured(t *testing.T) {
 			if len(got) != 2 {
 				t.Fatalf("want two events, got %+v", got)
 			}
-			want := contracts.BackendEvent{
-				Kind:     contracts.BackendKindToolDone,
+			want := backend.Event{
+				Kind:     backend.KindToolDone,
 				ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded},
 			}
 			if !sameEvent(t, got[1], want) {
@@ -238,8 +239,8 @@ func TestFailedToolResultCarriesItsReason(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("want two events, got %+v", got)
 	}
-	want := contracts.BackendEvent{
-		Kind:     contracts.BackendKindToolDone,
+	want := backend.Event{
+		Kind:     backend.KindToolDone,
 		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallFailed, Error: "exit status 1: missing go.sum entry", OutputBytes: sizeOf(35)},
 	}
 	if !sameEvent(t, got[1], want) {
@@ -258,7 +259,7 @@ func TestFailedToolResultReasonIsBoundedOnARuneBoundary(t *testing.T) {
 	if !utf8.ValidString(reason) {
 		t.Fatalf("reason cut in the middle of a character: %q", reason)
 	}
-	if got[1].Kind != contracts.BackendKindToolDone || got[1].ToolCall.ID != "toolu_01" || got[1].ToolCall.State != contracts.ToolCallFailed {
+	if got[1].Kind != backend.KindToolDone || got[1].ToolCall.ID != "toolu_01" || got[1].ToolCall.State != contracts.ToolCallFailed {
 		t.Fatalf("done = %+v, want the failure of toolu_01", got[1])
 	}
 	if n := utf8.RuneCountInString(reason); n == 0 || n > maxToolErrorRunes {
@@ -286,7 +287,7 @@ func TestFailedToolResultWithUnreadableElementKeepsSizeNilAndReason(t *testing.T
 func TestNonObjectContentElementKeepsTheToolDone(t *testing.T) {
 	line := `{"type":"user","message":{"content":["free text",{"type":"tool_result","tool_use_id":"toolu_01","content":"ok"}]},"session_id":"s"}`
 	got := collectLines(t, bashStartLine, line)
-	if len(got) != 2 || got[1].Kind != contracts.BackendKindToolDone || got[1].ToolCall == nil {
+	if len(got) != 2 || got[1].Kind != backend.KindToolDone || got[1].ToolCall == nil {
 		t.Fatalf("a non-object element must not cost the tool_result after it, got %+v", got)
 	}
 	if got[1].ToolCall.State != contracts.ToolCallSucceeded {
@@ -315,11 +316,11 @@ func TestSubagentWithStringErrorFlagClosesLikeMaster(t *testing.T) {
 	if len(got) != 3 {
 		t.Fatalf("want subagent start, subagent done and result, got %+v", got)
 	}
-	wantStart := contracts.BackendEvent{Kind: "subagent", Subagent: &contracts.Subagent{ID: "agent_01", Name: "look", Kind: "Explore", State: "active"}}
+	wantStart := backend.Event{Kind: "subagent", Subagent: &contracts.Subagent{ID: "agent_01", Name: "look", Kind: "Explore", State: "active"}}
 	if !sameEvent(t, got[0], wantStart) {
 		t.Fatalf("subagent start = %+v, want %+v", got[0], wantStart)
 	}
-	wantDone := contracts.BackendEvent{Kind: "subagent", Subagent: &contracts.Subagent{ID: "agent_01", State: "done"}}
+	wantDone := backend.Event{Kind: "subagent", Subagent: &contracts.Subagent{ID: "agent_01", State: "done"}}
 	if !sameEvent(t, got[1], wantDone) {
 		t.Fatalf("subagent done = %+v, want %+v", got[1], wantDone)
 	}
@@ -342,7 +343,7 @@ func TestResultOfACallStartedBeforeAResetEmitsNothing(t *testing.T) {
 	}
 	after := runTurn(t, bashOKLine)
 	for _, ev := range after {
-		if ev.Kind == contracts.BackendKindToolDone {
+		if ev.Kind == backend.KindToolDone {
 			t.Fatalf("a result without a start in its attempt must emit nothing, got %+v", after)
 		}
 	}
@@ -361,7 +362,7 @@ func TestCallBeyondTheOpenBoundEmitsNoToolCall(t *testing.T) {
 	if len(got) != 2*toolcall.MaxOpen+1 {
 		t.Fatalf("want %d events (256 starts, one plain tool event, 256 dones), got %d", 2*toolcall.MaxOpen+1, len(got))
 	}
-	want := contracts.BackendEvent{Kind: contracts.BackendKindTool, Tool: "Bash", Detail: "x"}
+	want := backend.Event{Kind: backend.KindTool, Tool: "Bash", Detail: "x"}
 	if !sameEvent(t, got[overflow], want) {
 		t.Fatalf("257th start = %+v, want a plain tool event %+v", got[overflow], want)
 	}
@@ -371,7 +372,7 @@ func TestCallBeyondTheOpenBoundEmitsNoToolCall(t *testing.T) {
 		}
 	}
 	for i, ev := range got[overflow+1:] {
-		if ev.Kind != contracts.BackendKindToolDone || ev.ToolCall == nil || ev.ToolCall.ID != callID(i) {
+		if ev.Kind != backend.KindToolDone || ev.ToolCall == nil || ev.ToolCall.ID != callID(i) {
 			t.Fatalf("done %d = %+v, want the done of %s alone", i, ev, callID(i))
 		}
 	}
@@ -389,7 +390,7 @@ func TestRepeatedIDBeyondTheOpenBoundNeverStarts(t *testing.T) {
 		t.Fatalf("want %d events, got %d", toolcall.MaxOpen+2, len(got))
 	}
 	for i, ev := range got[toolcall.MaxOpen:] {
-		if ev.Kind != contracts.BackendKindTool || ev.ToolCall != nil {
+		if ev.Kind != backend.KindTool || ev.ToolCall != nil {
 			t.Fatalf("start %d beyond the bound = %+v, want a plain tool event", i, ev)
 		}
 	}
@@ -416,16 +417,16 @@ func TestStartRefusedByTheOpenBoundStaysBareAfterASlotFrees(t *testing.T) {
 		t.Fatalf("want %d events, got %d", toolcall.MaxOpen+3, len(got))
 	}
 	for _, index := range []int{toolcall.MaxOpen, toolcall.MaxOpen + 2} {
-		if got[index].Kind != contracts.BackendKindTool || got[index].Detail != "x" || got[index].ToolCall != nil {
+		if got[index].Kind != backend.KindTool || got[index].Detail != "x" || got[index].ToolCall != nil {
 			t.Fatalf("start of %s at event %d = %+v, want a plain tool event with its detail", refused, index, got[index])
 		}
 	}
-	if got[toolcall.MaxOpen+1].Kind != contracts.BackendKindToolDone || got[toolcall.MaxOpen+1].ToolCall == nil || got[toolcall.MaxOpen+1].ToolCall.ID != callID(0) {
+	if got[toolcall.MaxOpen+1].Kind != backend.KindToolDone || got[toolcall.MaxOpen+1].ToolCall == nil || got[toolcall.MaxOpen+1].ToolCall.ID != callID(0) {
 		t.Fatalf("event %d = %+v, want the done of %s", toolcall.MaxOpen+1, got[toolcall.MaxOpen+1], callID(0))
 	}
 	var dones int
 	for _, ev := range got {
-		if ev.Kind == contracts.BackendKindToolDone {
+		if ev.Kind == backend.KindToolDone {
 			dones++
 		}
 	}
@@ -437,7 +438,7 @@ func TestStartRefusedByTheOpenBoundStaysBareAfterASlotFrees(t *testing.T) {
 func TestCallIDBeyondTheLengthBoundNeverOpensACall(t *testing.T) {
 	longID := strings.Repeat("x", toolcall.MaxIDBytes+1)
 	got := collectLines(t, bashStartWithID(longID), bashResultWithID(longID))
-	if len(got) != 1 || got[0].Kind != contracts.BackendKindTool || got[0].Detail != "x" || got[0].ToolCall != nil {
+	if len(got) != 1 || got[0].Kind != backend.KindTool || got[0].Detail != "x" || got[0].ToolCall != nil {
 		t.Fatalf("events = %+v, want one plain tool event for an id over %d bytes", got, toolcall.MaxIDBytes)
 	}
 }
@@ -445,7 +446,7 @@ func TestCallIDBeyondTheLengthBoundNeverOpensACall(t *testing.T) {
 func TestCallIDAtTheLengthBoundOpensACall(t *testing.T) {
 	boundID := strings.Repeat("x", toolcall.MaxIDBytes)
 	got := collectLines(t, bashStartWithID(boundID), bashResultWithID(boundID))
-	if len(got) != 2 || got[0].ToolCall == nil || got[1].Kind != contracts.BackendKindToolDone || got[1].ToolCall == nil || got[1].ToolCall.ID != boundID {
+	if len(got) != 2 || got[0].ToolCall == nil || got[1].Kind != backend.KindToolDone || got[1].ToolCall == nil || got[1].ToolCall.ID != boundID {
 		t.Fatalf("events = %+v, want a started call and its done for an id of %d bytes", got, toolcall.MaxIDBytes)
 	}
 }
@@ -492,7 +493,7 @@ func taskEndWithID(id string) string {
 
 func TestTaskReusingAnOpenCallIDStartsNoSubagent(t *testing.T) {
 	got := collectLines(t, bashStartLine, taskStartWithID("toolu_01"))
-	if len(got) != 1 || got[0].Kind != contracts.BackendKindTool || got[0].ToolCall == nil {
+	if len(got) != 1 || got[0].Kind != backend.KindTool || got[0].ToolCall == nil {
 		t.Fatalf("want only the start of the Bash call, got %+v", got)
 	}
 }
@@ -502,8 +503,8 @@ func TestResultOfATaskReusingAnOpenCallIDClosesThatCall(t *testing.T) {
 	if len(got) != 2 || got[0].ToolCall == nil || got[0].ToolCall.State != contracts.ToolCallStarted {
 		t.Fatalf("want the start of the Bash call first, got %+v", got)
 	}
-	want := contracts.BackendEvent{
-		Kind:     contracts.BackendKindToolDone,
+	want := backend.Event{
+		Kind:     backend.KindToolDone,
 		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: sizeOf(16)},
 	}
 	if !sameEvent(t, got[1], want) {
@@ -513,7 +514,7 @@ func TestResultOfATaskReusingAnOpenCallIDClosesThatCall(t *testing.T) {
 
 func TestSecondResultAfterADuplicateTaskEmitsNothing(t *testing.T) {
 	got := collectLines(t, bashStartLine, taskStartWithID("toolu_01"), bashOKLine, bashOKLine)
-	if len(got) != 2 || got[1].Kind != contracts.BackendKindToolDone {
+	if len(got) != 2 || got[1].Kind != backend.KindToolDone {
 		t.Fatalf("want the start and one done, the second result must emit nothing, got %+v", got)
 	}
 }
@@ -521,7 +522,7 @@ func TestSecondResultAfterADuplicateTaskEmitsNothing(t *testing.T) {
 func TestTodoWriteOnAnOpenCallIDLetsItsResultClose(t *testing.T) {
 	todo := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_01","name":"TodoWrite","input":{"todos":[{"content":"lire","status":"pending"}]}}]},"session_id":"s"}`
 	got := collectLines(t, bashStartLine, todo, bashOKLine)
-	if len(got) != 3 || got[1].Kind != "todos" || got[2].Kind != contracts.BackendKindToolDone || got[2].ToolCall == nil || got[2].ToolCall.ID != "toolu_01" {
+	if len(got) != 3 || got[1].Kind != "todos" || got[2].Kind != backend.KindToolDone || got[2].ToolCall == nil || got[2].ToolCall.ID != "toolu_01" {
 		t.Fatalf("want the start, the todos and the done of toolu_01, got %+v", got)
 	}
 }
@@ -561,8 +562,8 @@ func TestTodoWriteDoesNotClaimItsID(t *testing.T) {
 	if got[0].Kind != "todos" {
 		t.Fatalf("first event: got %+v, want the todos", got[0])
 	}
-	startWant := contracts.BackendEvent{
-		Kind:     contracts.BackendKindTool,
+	startWant := backend.Event{
+		Kind:     backend.KindTool,
 		Tool:     "Bash",
 		Detail:   "go test ./...",
 		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", Detail: "go test ./...", Command: "go test ./...", State: contracts.ToolCallStarted},
@@ -570,8 +571,8 @@ func TestTodoWriteDoesNotClaimItsID(t *testing.T) {
 	if !sameEvent(t, got[1], startWant) {
 		t.Fatalf("start = %+v, want the Bash call to start under toolu_01: %+v", got[1], startWant)
 	}
-	doneWant := contracts.BackendEvent{
-		Kind:     contracts.BackendKindToolDone,
+	doneWant := backend.Event{
+		Kind:     backend.KindToolDone,
 		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: sizeOf(16)},
 	}
 	if !sameEvent(t, got[2], doneWant) {
@@ -581,7 +582,7 @@ func TestTodoWriteDoesNotClaimItsID(t *testing.T) {
 
 func TestTaskReusingAFinishedCallIDStartsNoSubagent(t *testing.T) {
 	got := collectLines(t, bashStartLine, bashOKLine, taskStartWithID("toolu_01"))
-	if len(got) != 2 || got[0].Kind != contracts.BackendKindTool || got[1].Kind != contracts.BackendKindToolDone {
+	if len(got) != 2 || got[0].Kind != backend.KindTool || got[1].Kind != backend.KindToolDone {
 		t.Fatalf("want the start and the end of the Bash call and nothing for the Task, got %+v", got)
 	}
 }
@@ -661,7 +662,7 @@ func toolStartWithName(id, name string) string {
 func TestToolNameBeyondTheLengthBoundNeverOpensACall(t *testing.T) {
 	longName := strings.Repeat("x", toolcall.MaxNameBytes+1)
 	got := collectLines(t, toolStartWithName("toolu_long", longName), bashResultWithID("toolu_long"))
-	if len(got) != 1 || got[0].Kind != contracts.BackendKindTool || got[0].ToolCall != nil {
+	if len(got) != 1 || got[0].Kind != backend.KindTool || got[0].ToolCall != nil {
 		t.Fatalf("events = %+v, want one plain tool event for a name over %d bytes", got, toolcall.MaxNameBytes)
 	}
 }
@@ -669,7 +670,7 @@ func TestToolNameBeyondTheLengthBoundNeverOpensACall(t *testing.T) {
 func TestToolNameAtTheLengthBoundOpensACall(t *testing.T) {
 	boundName := strings.Repeat("x", toolcall.MaxNameBytes)
 	got := collectLines(t, toolStartWithName("toolu_edge", boundName), bashResultWithID("toolu_edge"))
-	if len(got) != 2 || got[0].ToolCall == nil || got[1].Kind != contracts.BackendKindToolDone || got[1].ToolCall == nil || got[1].ToolCall.ID != "toolu_edge" {
+	if len(got) != 2 || got[0].ToolCall == nil || got[1].Kind != backend.KindToolDone || got[1].ToolCall == nil || got[1].ToolCall.ID != "toolu_edge" {
 		t.Fatalf("events = %+v, want a started call and its done for a name of %d bytes", got, toolcall.MaxNameBytes)
 	}
 }
@@ -695,7 +696,7 @@ func TestFinishedCallIDNeverRestarts(t *testing.T) {
 	if len(got) != 3 {
 		t.Fatalf("want start, done and one plain tool event, got %+v", got)
 	}
-	if got[2].Kind != contracts.BackendKindTool || got[2].Tool != "Bash" || got[2].ToolCall != nil {
+	if got[2].Kind != backend.KindTool || got[2].Tool != "Bash" || got[2].ToolCall != nil {
 		t.Fatalf("restart of a finished ID = %+v, want a plain tool event", got[2])
 	}
 }
@@ -712,7 +713,7 @@ func TestCallBeyondTheSeenBoundEmitsNoToolCall(t *testing.T) {
 		t.Fatalf("want %d events, got %d", 2*toolcall.MaxSeen+1, len(got))
 	}
 	last := got[2*toolcall.MaxSeen]
-	if last.Kind != contracts.BackendKindTool || last.ToolCall != nil {
+	if last.Kind != backend.KindTool || last.ToolCall != nil {
 		t.Fatalf("start beyond the seen bound = %+v, want a plain tool event", last)
 	}
 }
@@ -740,11 +741,11 @@ func TestDuplicateStartOfAnOpenCallIsAPlainToolEvent(t *testing.T) {
 	if len(got) != 3 {
 		t.Fatalf("want three events, got %+v", got)
 	}
-	if got[1].Kind != contracts.BackendKindTool || got[1].Tool != "Read" || got[1].ToolCall != nil {
+	if got[1].Kind != backend.KindTool || got[1].Tool != "Read" || got[1].ToolCall != nil {
 		t.Fatalf("duplicate = %+v, want a plain tool event", got[1])
 	}
-	want := contracts.BackendEvent{
-		Kind:     contracts.BackendKindToolDone,
+	want := backend.Event{
+		Kind:     backend.KindToolDone,
 		ToolCall: &contracts.ToolCall{ID: "toolu_01", Tool: "Bash", State: contracts.ToolCallSucceeded, OutputBytes: sizeOf(16)},
 	}
 	if !sameEvent(t, got[2], want) {
@@ -752,11 +753,11 @@ func TestDuplicateStartOfAnOpenCallIsAPlainToolEvent(t *testing.T) {
 	}
 }
 
-func runTurn(t *testing.T, lines ...string) []contracts.BackendEvent {
+func runTurn(t *testing.T, lines ...string) []backend.Event {
 	t.Helper()
-	var got []contracts.BackendEvent
+	var got []backend.Event
 	source := strings.Join(append(lines, turnEndLine), "\n") + "\n"
-	_, err := readTurn(context.Background(), startLineReader(strings.NewReader(source), nil), nil, func(e contracts.BackendEvent) { got = append(got, e) }, nil)
+	_, err := readTurn(context.Background(), startLineReader(strings.NewReader(source), nil), nil, func(e backend.Event) { got = append(got, e) }, nil)
 	if err != nil {
 		t.Fatalf("readTurn: %v", err)
 	}
@@ -777,7 +778,7 @@ func bashResultWithID(id string) string {
 
 func TestToolCallWithoutIDStaysAPlainToolEvent(t *testing.T) {
 	got := collectLines(t, `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/x"}}]}}`)
-	if len(got) != 1 || got[0].Kind != contracts.BackendKindTool || got[0].Tool != "Read" || got[0].ToolCall != nil {
+	if len(got) != 1 || got[0].Kind != backend.KindTool || got[0].Tool != "Read" || got[0].ToolCall != nil {
 		t.Fatalf("tool without id: %+v", got)
 	}
 }
@@ -795,10 +796,10 @@ func TestEveryEmittedToolCallIsValid(t *testing.T) {
 		if err := ev.ValidateToolCall(); err != nil {
 			t.Fatalf("event %d refused: %v (%+v)", i, err, ev)
 		}
-		if ev.Kind == contracts.BackendKindTool && ev.ToolCall != nil {
+		if ev.Kind == backend.KindTool && ev.ToolCall != nil {
 			starts++
 		}
-		if ev.Kind == contracts.BackendKindToolDone {
+		if ev.Kind == backend.KindToolDone {
 			ends++
 		}
 	}

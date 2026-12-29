@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 
 	"github.com/Herrscherd/herrscher-backend-kit/workspace"
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
-func writeInstructions(root *os.Root, instructions contracts.Instructions) error {
+func writeInstructions(root *os.Root, instructions backend.Instructions) error {
 	if instructions.Persona == "" && instructions.User == nil {
 		return nil
 	}

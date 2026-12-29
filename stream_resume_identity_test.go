@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -24,7 +25,7 @@ func TestAcceptedFlagDoesNotTurnANewResumeIDRefusalIntoATurnError(t *testing.T) 
 		t.Fatalf("the first turn: reply %q, err %v: the resume on sid-a is accepted", reply, err)
 	}
 	var secondKinds []string
-	if reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "die"}, func(event contracts.BackendEvent) {
+	if reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "die"}, func(event backend.Event) {
 		secondKinds = append(secondKinds, event.Kind)
 	}); err != nil || reply != "ok" {
 		t.Fatalf("the second turn: reply %q, err %v: two silent deaths on sid-a fall back to a fresh session that answers with sid-b", reply, err)

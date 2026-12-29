@@ -289,7 +289,7 @@ longer than 256 bytes (`toolcall.MaxNameBytes`): such a start is a plain `tool` 
 and its result emits nothing. The name is checked after the `ID` is claimed, so
 the `ID` of a refused name is seen too. One test,
 `TestEveryEmittedToolCallIsValid`, checks the events of a fixed stream with
-`BackendEvent.ValidateToolCall`.
+`backend.Event.ValidateToolCall`.
 
 The first start refused by each bound in a turn logs one `slog.Warn`, and a turn
 retried after a reset is a new turn. The message is
@@ -415,7 +415,7 @@ model Anthropic releases appears without a release of the backend.
 - With `ANTHROPIC_API_KEY`, the native models come from `/v1/models`.
 - Without it, they come from the claude CLI. The backend asks `claude auth
   status` first: a CLI without an account prints a built-in list, so `Discover`
-  answers `contracts.ErrSignedOut` instead. When a gateway already listed its
+  answers `plugin.ErrSignedOut` instead. When a gateway already listed its
   models, those are returned alone and without an error. A status that cannot be
   read fails the discovery. The backend then starts the CLI in `stream-json`
   mode, sends one `initialize` control request and reads the models of the
@@ -438,7 +438,7 @@ the core stays model-agnostic.
 
 ## Compaction
 
-The stream backend implements `contracts.Compactor`, and the manifest declares
+The stream backend implements `backend.Compactor`, and the manifest declares
 `Capabilities.Compactor`. `Compact` sends `/compact`, or `/compact
 <instruction>` when the operator gave one, as an ordinary turn on the persistent
 session. It reports a note and no context size: the usage of the compaction turn
@@ -460,7 +460,7 @@ compaction of a backend that lacks the port.
 
 ## History editing
 
-The stream backend also implements `contracts.HistoryEditor`, declared by
+The stream backend also implements `backend.HistoryEditor`, declared by
 `Capabilities.HistoryEditor`, so a compaction stage such as Jev can prune tool
 calls without a summary. The claude CLI keeps each session in
 `<config>/projects/<project>/<session>.jsonl`, where `<config>` is

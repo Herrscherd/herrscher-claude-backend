@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func awaitPublished(t *testing.T, published <-chan string, want string) {
@@ -56,7 +57,7 @@ func TestTurnThatAnnouncedInitThenCrashesKeepsItsID(t *testing.T) {
 	}
 
 	var duringTurn string
-	onEvent := func(e contracts.BackendEvent) {
+	onEvent := func(e backend.Event) {
 		if e.Kind == "text" {
 			duringTurn = r.ResumeToken()
 		}
@@ -83,7 +84,7 @@ func TestTurnCancelledAfterInitKeepsItsID(t *testing.T) {
 	defer cancel()
 	go mustWriteString(t, pw, sessionInitLine+"\n"+sessionPartialLine+"\n")
 	var duringTurn string
-	onEvent := func(contracts.BackendEvent) {
+	onEvent := func(backend.Event) {
 		duringTurn = r.ResumeToken()
 		cancel()
 	}
@@ -105,7 +106,7 @@ func TestDaemonStopDuringTurnKeepsTheInitID(t *testing.T) {
 	r := newStreamResponder(context.Background(), nil, "", "", "", nil)
 	r.sess = newStreamSession(discardWriteCloser{}, pr)
 
-	onEvent := func(contracts.BackendEvent) {
+	onEvent := func(backend.Event) {
 		if err := r.Close(); err != nil {
 			t.Errorf("Close during the turn: %v", err)
 		}
@@ -133,7 +134,7 @@ func TestResumedSessionAnnouncingANewIDRepublishesIt(t *testing.T) {
 	midTurn := make(chan string, 1)
 	turnDone := make(chan error, 1)
 	go func() {
-		_, err := r.Respond(context.Background(), contracts.Prompt{Content: "again"}, func(event contracts.BackendEvent) {
+		_, err := r.Respond(context.Background(), contracts.Prompt{Content: "again"}, func(event backend.Event) {
 			if event.Kind == "text" {
 				select {
 				case midTurn <- r.ResumeToken():

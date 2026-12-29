@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func TestRespondAfterCloseReturnsErrResponderClosed(t *testing.T) {
@@ -100,7 +101,7 @@ func TestCompactAfterCloseReturnsErrResponderClosedWithoutSpawning(t *testing.T)
 		t.Fatalf("Close: %v", err)
 	}
 
-	_, err := compactWithin(context.Background(), t, r, contracts.CompactRequest{}, nil)
+	_, err := compactWithin(context.Background(), t, r, backend.CompactRequest{}, nil)
 	if !errors.Is(err, ErrResponderClosed) {
 		t.Fatalf("err = %v, want ErrResponderClosed", err)
 	}
@@ -155,7 +156,7 @@ func TestCloseFromTheResultEventKeepsTheTurnAndKillsTheProcess(t *testing.T) {
 	r := newStreamResponder(context.Background(), nil, "", "", "", nil)
 	r.spawn = cli.spawn
 	var closeErr error
-	onEvent := func(e contracts.BackendEvent) {
+	onEvent := func(e backend.Event) {
 		if e.Kind == "result" {
 			closeErr = returnWithin(t, "Close", r.Close)
 		}

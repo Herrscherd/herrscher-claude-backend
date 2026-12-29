@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/i18n/i18ntest"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const nonBreakingSpace = " "
@@ -301,12 +301,12 @@ func TestSettingHelpEqualsEnglishCatalog(t *testing.T) {
 		"library-root": keySettingLibraryRoot,
 	}
 	var found bool
-	for _, plugin := range contracts.Default.Backends() {
-		if plugin.Manifest.Kind != backendKind {
+	for _, declaration := range plugin.Default.Backends() {
+		if declaration.Manifest.Kind != backendKind {
 			continue
 		}
 		found = true
-		for _, setting := range plugin.Manifest.Config {
+		for _, setting := range declaration.Manifest.Config {
 			key, ok := keys[setting.Key]
 			if !ok {
 				t.Fatalf("setting %q has no catalog key", setting.Key)

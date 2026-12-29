@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func TestDeclarationValidates(t *testing.T) {
@@ -42,7 +42,7 @@ func TestDeclarationLogsInThroughTheBrowser(t *testing.T) {
 	if want := []string{"claude", "auth", "login"}; !slices.Equal(login.Command, want) {
 		t.Fatalf("Login.Command = %v, want %v", login.Command, want)
 	}
-	if login.Form != contracts.LoginBrowser {
+	if login.Form != backend.LoginBrowser {
 		t.Fatalf("Login.Form = %v, want the browser form", login.Form)
 	}
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type turnResult struct {
@@ -44,7 +45,7 @@ func newTurnParser() *turnParser {
 	return &turnParser{agents: make(map[string]bool)}
 }
 
-func readTurn(ctx context.Context, lines <-chan readLine, done <-chan struct{}, onEvent func(contracts.BackendEvent), onSessionID func(string)) (turnResult, error) {
+func readTurn(ctx context.Context, lines <-chan readLine, done <-chan struct{}, onEvent func(backend.Event), onSessionID func(string)) (turnResult, error) {
 	parser := newTurnParser()
 	parser.onSessionID = onSessionID
 	for {
@@ -69,7 +70,7 @@ func (p *turnParser) progress() turnResult {
 	return turnResult{acted: p.acted, SessionID: p.sessionID}
 }
 
-func (p *turnParser) consume(line readLine, open bool, onEvent func(contracts.BackendEvent)) (turnResult, bool, error) {
+func (p *turnParser) consume(line readLine, open bool, onEvent func(backend.Event)) (turnResult, bool, error) {
 	if !open {
 		return turnResult{}, false, io.ErrUnexpectedEOF
 	}
@@ -104,7 +105,7 @@ func stringOrEmpty(raw json.RawMessage) string {
 	return value
 }
 
-func (p *turnParser) parseLine(line []byte, onEvent func(contracts.BackendEvent)) (turnResult, bool, error) {
+func (p *turnParser) parseLine(line []byte, onEvent func(backend.Event)) (turnResult, bool, error) {
 	var head lineHead
 	if err := json.Unmarshal(line, &head); err != nil {
 		var typeErr *json.UnmarshalTypeError
@@ -152,7 +153,7 @@ func (p *turnParser) noteSessionID(raw json.RawMessage) {
 	}
 }
 
-func (p *turnParser) parseAssistant(line []byte, onEvent func(contracts.BackendEvent)) {
+func (p *turnParser) parseAssistant(line []byte, onEvent func(backend.Event)) {
 	var event streamEvent
 	if !decodeOrSkip(line, &event) {
 		return
@@ -169,7 +170,7 @@ func (p *turnParser) parseAssistant(line []byte, onEvent func(contracts.BackendE
 		p.emitBlock(b, onEvent)
 	}
 	if u := event.Message.Usage; u != nil {
-		onEvent(contracts.BackendEvent{Kind: "usage", InTokens: u.InputTokens, OutTokens: u.OutputTokens, CacheRead: u.CacheReadInputTokens, CacheCreate: u.CacheCreationInputTokens})
+		onEvent(backend.Event{Kind: "usage", InTokens: u.InputTokens, OutTokens: u.OutputTokens, CacheRead: u.CacheReadInputTokens, CacheCreate: u.CacheCreationInputTokens})
 	}
 }
 
@@ -185,15 +186,15 @@ func (p *turnParser) recordAPIError(content []contentBlock) {
 	}
 }
 
-func (p *turnParser) emitBlock(block contentBlock, onEvent func(contracts.BackendEvent)) {
+func (p *turnParser) emitBlock(block contentBlock, onEvent func(backend.Event)) {
 	switch block.Type {
 	case "thinking":
 		if t := strings.TrimSpace(block.Thinking); t != "" {
-			onEvent(contracts.BackendEvent{Kind: "thinking", Detail: t})
+			onEvent(backend.Event{Kind: "thinking", Detail: t})
 		}
 	case blockText:
 		if t := strings.TrimSpace(block.Text); t != "" {
-			onEvent(contracts.BackendEvent{Kind: "text", Detail: p.nextTextDetail(t)})
+			onEvent(backend.Event{Kind: "text", Detail: p.nextTextDetail(t)})
 		}
 	case blockToolUse:
 		p.emitToolUse(block, onEvent)
@@ -208,11 +209,11 @@ func (p *turnParser) nextTextDetail(text string) string {
 	return textBlockSeparator + text
 }
 
-func (p *turnParser) emitToolUse(block contentBlock, onEvent func(contracts.BackendEvent)) {
+func (p *turnParser) emitToolUse(block contentBlock, onEvent func(backend.Event)) {
 	switch block.Name {
 	case "TodoWrite":
 		if todos := parseTodos(block.Input); len(todos) > 0 {
-			onEvent(contracts.BackendEvent{Kind: "todos", Todos: todos})
+			onEvent(backend.Event{Kind: "todos", Todos: todos})
 		}
 	case "Task":
 		if !p.calls.Reserve(block.ID) {
@@ -221,13 +222,13 @@ func (p *turnParser) emitToolUse(block contentBlock, onEvent func(contracts.Back
 		}
 		p.agents[block.ID] = true
 		agent := parseAgent(block.ID, block.Input)
-		onEvent(contracts.BackendEvent{Kind: "subagent", Subagent: &agent})
+		onEvent(backend.Event{Kind: "subagent", Subagent: &agent})
 	default:
 		onEvent(p.toolStart(block))
 	}
 }
 
-func (p *turnParser) parseToolResults(line []byte, onEvent func(contracts.BackendEvent)) {
+func (p *turnParser) parseToolResults(line []byte, onEvent func(backend.Event)) {
 	if onEvent == nil {
 		return
 	}
@@ -241,7 +242,7 @@ func (p *turnParser) parseToolResults(line []byte, onEvent func(contracts.Backen
 		}
 		if p.agents[block.ToolUseID] {
 			delete(p.agents, block.ToolUseID)
-			onEvent(contracts.BackendEvent{Kind: "subagent", Subagent: &contracts.Subagent{ID: block.ToolUseID, State: "done"}})
+			onEvent(backend.Event{Kind: "subagent", Subagent: &contracts.Subagent{ID: block.ToolUseID, State: "done"}})
 			continue
 		}
 		if done, ok := p.toolFinish(block); ok {
@@ -250,7 +251,7 @@ func (p *turnParser) parseToolResults(line []byte, onEvent func(contracts.Backen
 	}
 }
 
-func parseResult(line []byte, onEvent func(contracts.BackendEvent)) (turnResult, bool, error) {
+func parseResult(line []byte, onEvent func(backend.Event)) (turnResult, bool, error) {
 	var control resultControl
 	if err := json.Unmarshal(line, &control); err != nil {
 		return turnResult{}, false, fmt.Errorf("%w: decoding result event: %w", ErrStreamDrift, err)
@@ -264,7 +265,7 @@ func parseResult(line []byte, onEvent func(contracts.BackendEvent)) (turnResult,
 	}
 	tokens := resultUsage(event)
 	if onEvent != nil {
-		onEvent(contracts.BackendEvent{Kind: "result", Cost: event.TotalCostUSD, IsError: control.IsError, InTokens: tokens.InputTokens, OutTokens: tokens.OutputTokens, CacheRead: tokens.CacheReadInputTokens, CacheCreate: tokens.CacheCreationInputTokens, Models: turnModels(event.ModelUsage)})
+		onEvent(backend.Event{Kind: "result", Cost: event.TotalCostUSD, IsError: control.IsError, InTokens: tokens.InputTokens, OutTokens: tokens.OutputTokens, CacheRead: tokens.CacheReadInputTokens, CacheCreate: tokens.CacheCreationInputTokens, Models: turnModels(event.ModelUsage)})
 	}
 	turn := turnResult{
 		Text:        control.Result,

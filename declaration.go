@@ -1,6 +1,8 @@
 package claude
 
-import contracts "github.com/Herrscherd/herrscher-contracts"
+import (
+	"github.com/Herrscherd/herrscher-contracts/backend"
+)
 
 const (
 	envClaudeConfigDir     = "CLAUDE_CONFIG_DIR"
@@ -19,44 +21,44 @@ const (
 	loginIssuer            = "claude.ai"
 )
 
-func backendDeclaration() *contracts.BackendDeclaration {
-	return &contracts.BackendDeclaration{
-		Login: contracts.LoginDeclaration{
+func backendDeclaration() *backend.Declaration {
+	return &backend.Declaration{
+		Login: backend.LoginDeclaration{
 			Command: []string{backendKind, "auth", "login"},
-			Form:    contracts.LoginBrowser,
+			Form:    backend.LoginBrowser,
 			Issuer:  loginIssuer,
 		},
 		Status:  []string{backendKind, "auth", "status"},
 		Install: []string{"npm", "install", "-g", "@anthropic-ai/claude-code"},
-		Home: contracts.HomeDeclaration{
+		Home: backend.HomeDeclaration{
 			Env: envClaudeConfigDir,
 			Dir: nativeConfigDirName,
 		},
-		Gateway: contracts.GatewayEnv{
+		Gateway: backend.GatewayEnv{
 			BaseURLEnv: envAnthropicBaseURL,
 			TokenEnv:   envAnthropicKey,
 			ModelEnv:   envAnthropicModel,
 			Provider:   anthropicProvider,
 		},
-		Quota: contracts.QuotaDeclaration{
+		Quota: backend.QuotaDeclaration{
 			Markers: []string{usageLimitReached},
 		},
-		Token: contracts.TokenDeclaration{
+		Token: backend.TokenDeclaration{
 			Env:          envClaudeCodeOAuth,
 			VaultPrefix:  claudeOAuthVaultPrefix,
 			SetupCommand: []string{backendKind, "setup-token"},
 			Issuer:       loginIssuer,
 		},
-		Usage: contracts.UsageDeclaration{
+		Usage: backend.UsageDeclaration{
 			Name:  usageName,
 			Glyph: usageGlyph,
 			Tone:  usageTone,
 
 			Unpriced: unpricedModels(),
 		},
-		Upstream: contracts.UpstreamDeclaration{
+		Upstream: backend.UpstreamDeclaration{
 			BaseURL: anthropicBaseURL,
-			Auth:    contracts.GatewayAuthXAPIKey,
+			Auth:    backend.GatewayAuthXAPIKey,
 		},
 		SkillsDir:     skillsDir,
 		Conversations: conversationFormat{},
@@ -75,11 +77,11 @@ func unpricedModels() []string {
 	return []string{claudeSyntheticName, "synthetic"}
 }
 
-func ownedPaths() contracts.OwnedPaths {
+func ownedPaths() backend.OwnedPaths {
 	instructions := []string{claudeDirName + "/" + instructionsFileName, claudeDirName + "/" + userNotesFileName}
-	return contracts.OwnedPaths{
+	return backend.OwnedPaths{
 		Worktree: append([]string{mcpConfigFileName, settingsRelative, localSettingsRelative}, instructions...),
-		Merged: []contracts.MergedFile{
+		Merged: []backend.MergedFile{
 			{Path: settingsRelative, Lists: []string{"permissions.allow", hooksKey}},
 			{Path: localSettingsRelative, Lists: []string{managedServersKey, hooksKey}},
 		},

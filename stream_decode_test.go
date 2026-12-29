@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func TestReadTurnCtxCancelAborts(t *testing.T) {
@@ -95,15 +95,15 @@ func TestReadTurnEmitsEvents(t *testing.T) {
 		`{"type":"result","subtype":"success","is_error":false,"result":"done","total_cost_usd":0.04,"session_id":"s"}`,
 	}, "\n") + "\n"
 
-	var got []contracts.BackendEvent
-	tr, err := readTurn(context.Background(), startLineReader(strings.NewReader(canned), nil), nil, func(e contracts.BackendEvent) { got = append(got, e) }, nil)
+	var got []backend.Event
+	tr, err := readTurn(context.Background(), startLineReader(strings.NewReader(canned), nil), nil, func(e backend.Event) { got = append(got, e) }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if tr.Text != "done" {
 		t.Fatalf("text = %q, want done", tr.Text)
 	}
-	want := []contracts.BackendEvent{
+	want := []backend.Event{
 		{Kind: "thinking", Detail: "je réfléchis"},
 		{Kind: "text", Detail: "je regarde"},
 		{Kind: "tool", Tool: "Bash", Detail: "git status"},
@@ -132,7 +132,7 @@ func TestAssistantBlocksSurviveAStrayFieldOfAnotherType(t *testing.T) {
 	if got[1].Kind != "thinking" || got[1].Detail != "reflexion" {
 		t.Fatalf("thinking event: got %+v, want kind thinking with detail %q", got[1], "reflexion")
 	}
-	if got[2].Kind != contracts.BackendKindTool || got[2].ToolCall == nil || got[2].ToolCall.ID != "toolu_01" {
+	if got[2].Kind != backend.KindTool || got[2].ToolCall == nil || got[2].ToolCall.ID != "toolu_01" {
 		t.Fatalf("tool event: got %+v, want a started call with ID %q", got[2], "toolu_01")
 	}
 }
@@ -142,8 +142,8 @@ func TestReadTurnSurfacesCacheTokens(t *testing.T) {
 {"type":"result","is_error":false,"result":"hi","total_cost_usd":0.004,"session_id":"s","usage":{"input_tokens":30,"output_tokens":55,"cache_read_input_tokens":12,"cache_creation_input_tokens":3}}
 `
 
-	var last contracts.BackendEvent
-	res, err := readTurn(context.Background(), startLineReader(strings.NewReader(canned), nil), nil, func(e contracts.BackendEvent) {
+	var last backend.Event
+	res, err := readTurn(context.Background(), startLineReader(strings.NewReader(canned), nil), nil, func(e backend.Event) {
 		if e.Kind == "result" {
 			last = e
 		}
@@ -171,7 +171,7 @@ func TestReadTurnNilCallback(t *testing.T) {
 	}
 }
 
-func sameEvent(t *testing.T, got, want contracts.BackendEvent) bool {
+func sameEvent(t *testing.T, got, want backend.Event) bool {
 	t.Helper()
 	gotJSON, err := json.Marshal(got)
 	if err != nil {

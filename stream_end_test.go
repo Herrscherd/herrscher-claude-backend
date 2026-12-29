@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
@@ -71,7 +72,7 @@ func TestCompactNamesAStreamThatEndsMidTurn(t *testing.T) {
 				return newStreamSession(&spyWriteCloser{}, strings.NewReader(partialAssistantLine)), nil
 			}
 
-			req := contracts.CompactRequest{Session: contracts.SessionInfo{Language: tc.session}}
+			req := backend.CompactRequest{Session: contracts.SessionInfo{Language: tc.session}}
 			_, err := compactWithin(context.Background(), t, r, req, nil)
 			if !errors.Is(err, io.EOF) {
 				t.Fatalf("errors.Is(err, io.EOF) = false for %v", err)

@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
@@ -119,7 +120,7 @@ func spawnEnv(base []string, env map[string]string) []string {
 		base = withoutShadowedVars(base)
 		env = withoutShadowedKeys(env)
 	}
-	merged := contracts.MergeEnv(withoutApprovalSocket(base), env)
+	merged := backend.MergeEnv(withoutApprovalSocket(base), env)
 	if env[envAnthropicBaseURL] == "" {
 		return merged
 	}
@@ -136,7 +137,7 @@ func spawnEnv(base []string, env map[string]string) []string {
 // NewBackend builds the configured backend. It resolves the kind (from
 // Kind/Stream) and returns an error if the oneshot kind has an empty Cmd, or
 // if the injected environment carries a gateway base URL with no token.
-func NewBackend(ctx context.Context, cfg Config) (contracts.Backend, error) {
+func NewBackend(ctx context.Context, cfg Config) (backend.Backend, error) {
 	if err := checkGatewayPair(cfg.Env); err != nil {
 		return nil, err
 	}

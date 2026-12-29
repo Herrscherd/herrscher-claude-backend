@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func TestRunCmdPreservesChildEnvironment(t *testing.T) {
@@ -63,11 +64,11 @@ func TestOneShotDeliversPromptAboveArgumentLimit(t *testing.T) {
 
 func TestClaudeBackendsAreSkillNative(t *testing.T) {
 	for _, kind := range []string{"stream", "oneshot"} {
-		backend, err := NewBackend(context.Background(), Config{Kind: kind, Cmd: "claude"})
+		engine, err := NewBackend(context.Background(), Config{Kind: kind, Cmd: "claude"})
 		if err != nil {
 			t.Fatalf("NewBackend(%s): %v", kind, err)
 		}
-		skilled, ok := backend.(contracts.SkillNative)
+		skilled, ok := engine.(backend.SkillNative)
 		if !ok || !skilled.NativeSkills() {
 			t.Fatalf("%s backend does not report native skills", kind)
 		}
@@ -89,7 +90,7 @@ func TestNewBackendOneshotRequiresCmd(t *testing.T) {
 	}
 }
 
-func mustBackend(t *testing.T, c Config) contracts.Backend {
+func mustBackend(t *testing.T, c Config) backend.Backend {
 	t.Helper()
 	b, err := NewBackend(context.Background(), c)
 	if err != nil {

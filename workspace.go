@@ -11,7 +11,7 @@ import (
 	"slices"
 
 	"github.com/Herrscherd/herrscher-backend-kit/workspace"
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -54,13 +54,13 @@ var (
 
 type workspacePreparer struct{}
 
-func (workspacePreparer) PrepareWorkspace(_ context.Context, session contracts.Workspace) error {
+func (workspacePreparer) PrepareWorkspace(_ context.Context, session backend.Workspace) error {
 	return workspace.Prepare(session.Dir, func(root *os.Root) error {
 		return writeWorkspaceFiles(root, session)
 	})
 }
 
-func writeWorkspaceFiles(root *os.Root, session contracts.Workspace) error {
+func writeWorkspaceFiles(root *os.Root, session backend.Workspace) error {
 	if err := writeMCPConfig(root, session); err != nil {
 		return fmt.Errorf("mcp config: %w", err)
 	}
@@ -89,7 +89,7 @@ type mcpEntry struct {
 	Headers map[string]string `json:"headers,omitempty"`
 }
 
-func writeMCPConfig(root *os.Root, session contracts.Workspace) error {
+func writeMCPConfig(root *os.Root, session backend.Workspace) error {
 	servers := make(map[string]mcpEntry, len(session.Servers))
 	for idx := range session.Servers {
 		server := &session.Servers[idx]
@@ -105,7 +105,7 @@ func writeMCPConfig(root *os.Root, session contracts.Workspace) error {
 	return writeJSONFile(root, mcpConfigFileName, mcpDocument{MCPServers: servers})
 }
 
-func mcpEntryOf(server *contracts.MCPServer) (mcpEntry, error) {
+func mcpEntryOf(server *backend.MCPServer) (mcpEntry, error) {
 	switch {
 	case server.Command != "":
 		return mcpEntry{Type: stdioTransportName, Command: server.Command, Args: server.Args, Env: server.Env}, nil
@@ -116,7 +116,7 @@ func mcpEntryOf(server *contracts.MCPServer) (mcpEntry, error) {
 	}
 }
 
-func enabledServerNames(servers []contracts.MCPServer) []string {
+func enabledServerNames(servers []backend.MCPServer) []string {
 	names := make([]string, 0, len(servers))
 	for idx := range servers {
 		if !servers[idx].Disabled {
@@ -127,7 +127,7 @@ func enabledServerNames(servers []contracts.MCPServer) []string {
 	return names
 }
 
-func hasEnabledServer(servers []contracts.MCPServer, name string) bool {
+func hasEnabledServer(servers []backend.MCPServer, name string) bool {
 	return slices.Contains(enabledServerNames(servers), name)
 }
 

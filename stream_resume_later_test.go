@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -49,7 +50,7 @@ func TestSilentDeathsCountPerDeathAcrossAnsweredTurns(t *testing.T) {
 		t.Fatal("the planted turn: the CLI dies after init, want an error")
 	}
 	var secondKinds []string
-	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "two"}, func(event contracts.BackendEvent) {
+	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "two"}, func(event backend.Event) {
 		secondKinds = append(secondKinds, event.Kind)
 	})
 	if err != nil {
@@ -58,11 +59,11 @@ func TestSilentDeathsCountPerDeathAcrossAnsweredTurns(t *testing.T) {
 	if reply != "two" {
 		t.Fatalf("second reply = %q, want %q", reply, "two")
 	}
-	if !slices.Contains(secondKinds, "reset") || slices.Contains(secondKinds, contracts.BackendKindNotice) {
+	if !slices.Contains(secondKinds, "reset") || slices.Contains(secondKinds, backend.KindNotice) {
 		t.Fatalf("second turn events = %q, want a reset and no notice: the resume is kept, its relaunch starts over", secondKinds)
 	}
 	var thirdKinds []string
-	reply, err = respondWithin(context.Background(), t, r, contracts.Prompt{Content: "three"}, func(event contracts.BackendEvent) {
+	reply, err = respondWithin(context.Background(), t, r, contracts.Prompt{Content: "three"}, func(event backend.Event) {
 		thirdKinds = append(thirdKinds, event.Kind)
 	})
 	if err != nil {
@@ -71,7 +72,7 @@ func TestSilentDeathsCountPerDeathAcrossAnsweredTurns(t *testing.T) {
 	if reply != "three" {
 		t.Fatalf("third reply = %q, want %q", reply, "three")
 	}
-	if !slices.Contains(thirdKinds, "reset") || slices.Contains(thirdKinds, contracts.BackendKindNotice) {
+	if !slices.Contains(thirdKinds, "reset") || slices.Contains(thirdKinds, backend.KindNotice) {
 		t.Fatalf("third turn events = %q, want a reset and no notice: an answered turn restarts the count of silent deaths", thirdKinds)
 	}
 	argvs := spawnedArgvs(t, log)

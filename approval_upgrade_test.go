@@ -14,6 +14,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
@@ -27,7 +28,7 @@ func writeFakeCLI(tb testing.TB, path string) {
 func startCompact(ctx context.Context, r *streamResponder) <-chan error {
 	done := make(chan error, 1)
 	go func() {
-		_, err := r.Compact(ctx, contracts.CompactRequest{}, nil)
+		_, err := r.Compact(ctx, backend.CompactRequest{}, nil)
 		done <- err
 	}()
 	return done

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/child"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type spyWriteCloser struct {
@@ -175,7 +176,7 @@ func TestRespondDoesNotResendAfterStreamDrift(t *testing.T) {
 				return nil, errors.New("unexpected spawn")
 			}
 			var kinds []string
-			_, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "hi"}, func(e contracts.BackendEvent) {
+			_, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "hi"}, func(e backend.Event) {
 				kinds = append(kinds, e.Kind)
 			})
 			if !errors.Is(err, tc.want) {
@@ -274,7 +275,7 @@ func requireRetryStops(t *testing.T, retry func() io.Reader, want error, wantKin
 		return newStreamSession(second, retry()), nil
 	}
 	var kinds []string
-	_, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "hi"}, func(e contracts.BackendEvent) {
+	_, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "hi"}, func(e backend.Event) {
 		kinds = append(kinds, e.Kind)
 	})
 	if !errors.Is(err, want) {

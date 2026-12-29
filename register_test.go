@@ -6,26 +6,28 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
-func backendPlugin(t *testing.T) contracts.Plugin {
+func backendPlugin(t *testing.T) plugin.Plugin {
 	t.Helper()
-	backends := contracts.Default.Backends()
+	backends := plugin.Default.Backends()
 	for i := range backends {
 		if backends[i].Manifest.Kind == "claude" {
 			return backends[i]
 		}
 	}
-	t.Fatal("claude backend did not self-register into contracts.Default")
-	return contracts.Plugin{}
+	t.Fatal("claude backend did not self-register into plugin.Default")
+	return plugin.Plugin{}
 }
 
 func envSetting(t *testing.T) contracts.Setting {
 	t.Helper()
-	plugin := backendPlugin(t)
-	for index := range plugin.Manifest.Config {
-		if plugin.Manifest.Config[index].Key == "env" {
-			return plugin.Manifest.Config[index]
+	declared := backendPlugin(t)
+	for index := range declared.Manifest.Config {
+		if declared.Manifest.Config[index].Key == "env" {
+			return declared.Manifest.Config[index]
 		}
 	}
 	t.Fatal(`the manifest declares no "env" setting: the host cannot inject gateway credentials`)
@@ -37,7 +39,7 @@ func TestFactoryCarriesEnvSettingToTheChild(t *testing.T) {
 	if p.Backend == nil {
 		t.Fatal("registered claude plugin has a nil backend factory")
 	}
-	setting := contracts.EncodeEnvSetting(map[string]string{"HERRSCHER_ENV_PROBE": "injected"})
+	setting := backend.EncodeEnvSetting(map[string]string{"HERRSCHER_ENV_PROBE": "injected"})
 
 	b, err := p.Backend(context.Background(), contracts.PluginConfig{Settings: map[string]string{
 		"kind": "oneshot",
@@ -67,7 +69,7 @@ func TestEnvSettingCannotLeakTheDaemonEnvironment(t *testing.T) {
 }
 
 func TestSelfRegisteredAsBackend(t *testing.T) {
-	for _, p := range contracts.Default.Backends() {
+	for _, p := range plugin.Default.Backends() {
 		if p.Manifest.Kind == "claude" {
 			if p.Backend == nil {
 				t.Fatal("registered claude plugin has a nil backend factory")
@@ -75,11 +77,11 @@ func TestSelfRegisteredAsBackend(t *testing.T) {
 			return
 		}
 	}
-	t.Fatal("claude backend did not self-register into contracts.Default")
+	t.Fatal("claude backend did not self-register into plugin.Default")
 }
 
 func TestDeclaresPerToolCallGateGrain(t *testing.T) {
-	for _, p := range contracts.Default.Backends() {
+	for _, p := range plugin.Default.Backends() {
 		if p.Manifest.Kind != "claude" {
 			continue
 		}
@@ -88,11 +90,11 @@ func TestDeclaresPerToolCallGateGrain(t *testing.T) {
 		}
 		return
 	}
-	t.Fatal("claude backend did not self-register into contracts.Default")
+	t.Fatal("claude backend did not self-register into plugin.Default")
 }
 
 func TestManifestDeclaresDisplayIdentity(t *testing.T) {
-	for _, p := range contracts.Default.Backends() {
+	for _, p := range plugin.Default.Backends() {
 		if p.Manifest.Kind != "claude" {
 			continue
 		}
@@ -101,7 +103,7 @@ func TestManifestDeclaresDisplayIdentity(t *testing.T) {
 		}
 		return
 	}
-	t.Fatal("claude did not self-register into contracts.Default")
+	t.Fatal("claude did not self-register into plugin.Default")
 }
 
 func TestFactoryPassesTheLibraryRootToTheStreamArgv(t *testing.T) {
@@ -125,8 +127,8 @@ func TestFactoryPassesTheLibraryRootToTheStreamArgv(t *testing.T) {
 }
 
 func TestLibraryRootSettingHasNoEnvironmentBinding(t *testing.T) {
-	plugin := backendPlugin(t)
-	for _, setting := range plugin.Manifest.Config {
+	declared := backendPlugin(t)
+	for _, setting := range declared.Manifest.Config {
 		if setting.Key != "library-root" {
 			continue
 		}
