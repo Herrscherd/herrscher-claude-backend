@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-backend-kit/workspace"
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -17,7 +17,7 @@ const (
 	localSettingsRelative = claudeDirName + "/" + localSettingsFileName
 )
 
-func writeSettings(root *os.Root, session contracts.Workspace) error {
+func writeSettings(root *os.Root, session backend.Workspace) error {
 	template, err := parseObject(session.Settings)
 	if err != nil {
 		return fmt.Errorf("settings model: %w", err)
@@ -49,28 +49,28 @@ func writeSettings(root *os.Root, session contracts.Workspace) error {
 	return writeObjectFile(root, settingsRelative, settings)
 }
 
-func approvedServerNames(session contracts.Workspace) []string {
-	offered := slices.DeleteFunc(slices.Clone(session.Servers), func(server contracts.MCPServer) bool {
+func approvedServerNames(session backend.Workspace) []string {
+	offered := slices.DeleteFunc(slices.Clone(session.Servers), func(server backend.MCPServer) bool {
 		return server.Name == selfToolsServer || session.Agent == "" && server.OAuth
 	})
 	return enabledServerNames(offered)
 }
 
-func sharedHooks(session contracts.Workspace) []contracts.Hook {
+func sharedHooks(session backend.Workspace) []backend.Hook {
 	if session.Agent == "" {
 		return nil
 	}
 	return session.Hooks
 }
 
-func machineHooks(session contracts.Workspace) []contracts.Hook {
+func machineHooks(session backend.Workspace) []backend.Hook {
 	if session.Agent == "" {
 		return session.Hooks
 	}
 	return nil
 }
 
-func withHookGroups(settings object, hooks []contracts.Hook) (object, error) {
+func withHookGroups(settings object, hooks []backend.Hook) (object, error) {
 	current, err := settingsHooks(settings)
 	if err != nil {
 		return nil, err
@@ -87,7 +87,7 @@ func withHookGroups(settings object, hooks []contracts.Hook) (object, error) {
 	return settings.with(hooksKey, encodedHooks), nil
 }
 
-func writeLocalSettings(root *os.Root, session contracts.Workspace) error {
+func writeLocalSettings(root *os.Root, session backend.Workspace) error {
 	hooks := machineHooks(session)
 	selfTools := hasEnabledServer(session.Servers, selfToolsServer)
 	if !selfTools && len(hooks) == 0 {
@@ -235,7 +235,7 @@ func settingsHooks(settings object) (object, error) {
 	return hooks, nil
 }
 
-func appendHookGroup(hooks object, hook contracts.Hook) (object, error) {
+func appendHookGroup(hooks object, hook backend.Hook) (object, error) {
 	if hook.Event == "" || len(hook.Command) == 0 {
 		return nil, ErrWorkspaceHook
 	}
@@ -257,7 +257,7 @@ func appendHookGroup(hooks object, hook contracts.Hook) (object, error) {
 	return hooks.with(hook.Event, encodedGroups), nil
 }
 
-func hookGroupOf(hook contracts.Hook) map[string]any {
+func hookGroupOf(hook backend.Hook) map[string]any {
 	handler := map[string]any{typeKey: hookCommandKind, commandKey: workspace.ShellCommand(hook.Command)}
 	if hook.Timeout > 0 {
 		handler[timeoutKey] = wholeSeconds(hook.Timeout)

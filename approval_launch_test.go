@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
@@ -20,12 +21,12 @@ func TestDiscardedResumeIDEmitsNoticeWithoutResume(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "spawns.log")
 	r := newStreamResponder(context.Background(), fakeCLIBase(log, acceptingFreshCLI), "", "--foo", "", nil)
 
-	var events []contracts.BackendEvent
+	var events []backend.Event
 	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "run"}, recordEvents(&events))
 	if err != nil || reply != "done" {
 		t.Fatalf("reply %q, err %v: an unusable resume id must not stop the turn", reply, err)
 	}
-	requireLifecycleKinds(t, events, []string{contracts.BackendKindNotice}, "a discarded resume id gives one resume-lost notice and no reset")
+	requireLifecycleKinds(t, events, []string{backend.KindNotice}, "a discarded resume id gives one resume-lost notice and no reset")
 	assertSpawnResumes(t, spawnedArgvs(t, log), []string{""})
 	mustClose(t, r)
 }

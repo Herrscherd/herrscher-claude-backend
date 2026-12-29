@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -29,7 +29,7 @@ func (transcriptFormat) Dir(profileDir string) (string, bool) {
 	return filepath.Join(profileDir, claudeProjectsDir), true
 }
 
-func (transcriptFormat) NewReader(string) contracts.TranscriptReader {
+func (transcriptFormat) NewReader(string) backend.TranscriptReader {
 	return transcriptReader{}
 }
 
@@ -76,7 +76,7 @@ type claudeIteration struct {
 	CacheCreation claudeCacheTiers `json:"cache_creation"`
 }
 
-func (r transcriptReader) Line(line []byte, emit func(contracts.TokenEvent)) {
+func (r transcriptReader) Line(line []byte, emit func(backend.TokenEvent)) {
 	if !bytes.Contains(line, []byte(claudeAssistantMark)) || !bytes.Contains(line, []byte(claudeUsageMark)) {
 		return
 	}
@@ -97,7 +97,7 @@ func (r transcriptReader) Line(line []byte, emit func(contracts.TokenEvent)) {
 	r.advisors(parsed, usage, dedupe, keyed, emit)
 }
 
-func (r transcriptReader) advisors(parsed claudeLine, usage *claudeUsage, dedupe string, keyed bool, emit func(contracts.TokenEvent)) {
+func (r transcriptReader) advisors(parsed claudeLine, usage *claudeUsage, dedupe string, keyed bool, emit func(backend.TokenEvent)) {
 	fast := usage.Speed == claudeFastSpeed
 	for index, iteration := range usage.Iterations {
 		if iteration.Type != claudeAdvisorType || !priceableModel(iteration.Model) {
@@ -109,8 +109,8 @@ func (r transcriptReader) advisors(parsed claudeLine, usage *claudeUsage, dedupe
 	}
 }
 
-func claudeEvent(line claudeLine, model string, fast bool, tokens claudeTokens, tiers claudeCacheTiers) contracts.TokenEvent {
-	return contracts.TokenEvent{
+func claudeEvent(line claudeLine, model string, fast bool, tokens claudeTokens, tiers claudeCacheTiers) backend.TokenEvent {
+	return backend.TokenEvent{
 		At:             line.Timestamp,
 		Session:        line.SessionID,
 		Model:          model,

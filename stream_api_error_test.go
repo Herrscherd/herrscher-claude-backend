@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const syntheticAPIErrorText = "API Error: rate limit reached"
@@ -22,7 +23,7 @@ func apiErrorStream(text, result string) string {
 		fmt.Sprintf(`{"type":"result","subtype":"error_during_execution","is_error":true,"result":%q,"session_id":"s"}`, result) + "\n"
 }
 
-func respondWithStream(t *testing.T, stream string, onEvent func(contracts.BackendEvent)) (string, error) {
+func respondWithStream(t *testing.T, stream string, onEvent func(backend.Event)) (string, error) {
 	t.Helper()
 	r := newStreamResponder(context.Background(), nil, "", "", "", nil)
 	r.spawn = func(string) (*streamSession, error) {
@@ -44,8 +45,8 @@ func TestReadTurnDropsAPIErrorMessageContent(t *testing.T) {
 			flagged := fmt.Sprintf(`{"type":"assistant","message":{%s,"content":[{"type":"thinking","thinking":"hmm"},{"type":"text","text":%q},{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"ls"}}],"usage":{"input_tokens":5,"output_tokens":1}},"isApiErrorMessage":true,"session_id":"s"}`, tc.model, syntheticAPIErrorText) + "\n" +
 				fmt.Sprintf(`{"type":"result","subtype":"error_during_execution","is_error":true,"result":%q,"session_id":"s"}`, syntheticAPIErrorText) + "\n"
 
-			var got []contracts.BackendEvent
-			turn, err := readTurn(context.Background(), startLineReader(strings.NewReader(flagged), nil), nil, func(e contracts.BackendEvent) { got = append(got, e) }, nil)
+			var got []backend.Event
+			turn, err := readTurn(context.Background(), startLineReader(strings.NewReader(flagged), nil), nil, func(e backend.Event) { got = append(got, e) }, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -66,7 +67,7 @@ func TestReadTurnKeepsContentOfSyntheticModelWithoutFlag(t *testing.T) {
 		`{"type":"result","subtype":"success","is_error":false,"result":"Checking","session_id":"s"}` + "\n"
 
 	var kinds []string
-	turn, err := readTurn(context.Background(), startLineReader(strings.NewReader(canned), nil), nil, func(e contracts.BackendEvent) {
+	turn, err := readTurn(context.Background(), startLineReader(strings.NewReader(canned), nil), nil, func(e backend.Event) {
 		if e.Kind != "result" {
 			kinds = append(kinds, e.Kind+"|"+e.Tool+"|"+e.Detail)
 		}
@@ -97,7 +98,7 @@ func TestRespondSurfacesAPIErrorTextWhenResultIsEmpty(t *testing.T) {
 
 func TestRespondKeepsResultTextOverAPIErrorText(t *testing.T) {
 	const reported = "Quota exhausted for this account"
-	_, err := respondWithStream(t, apiErrorStream(syntheticAPIErrorText, reported), func(contracts.BackendEvent) {})
+	_, err := respondWithStream(t, apiErrorStream(syntheticAPIErrorText, reported), func(backend.Event) {})
 	if err == nil {
 		t.Fatal("expected the API error to fail the turn")
 	}
@@ -151,7 +152,7 @@ func TestReadTurnReadsModelTextWhenAPIErrorMarkerIsUnexpected(t *testing.T) {
 				`{"type":"result","subtype":"success","is_error":false,"result":"PONG","session_id":"s"}` + "\n"
 
 			var texts []string
-			turn, err := readTurn(context.Background(), startLineReader(strings.NewReader(canned), nil), nil, func(e contracts.BackendEvent) {
+			turn, err := readTurn(context.Background(), startLineReader(strings.NewReader(canned), nil), nil, func(e backend.Event) {
 				if e.Kind == "text" {
 					texts = append(texts, e.Detail)
 				}
@@ -174,7 +175,7 @@ func TestReadTurnKeepsModelText(t *testing.T) {
 		`{"type":"result","subtype":"success","is_error":false,"result":"PONG","session_id":"s"}` + "\n"
 
 	var texts []string
-	turn, err := readTurn(context.Background(), startLineReader(strings.NewReader(canned), nil), nil, func(e contracts.BackendEvent) {
+	turn, err := readTurn(context.Background(), startLineReader(strings.NewReader(canned), nil), nil, func(e backend.Event) {
 		if e.Kind == "text" {
 			texts = append(texts, e.Detail)
 		}

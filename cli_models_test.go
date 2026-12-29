@@ -12,6 +12,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const endlessListingDeadline = 30 * time.Second
@@ -37,7 +38,7 @@ func cliEnv(binary string) func(string) string {
 func TestDiscoverReadsTheListOfTheCLIWithoutAnAPIKey(t *testing.T) {
 	binary := fakeClaude(t, signedInStatus, cliListing)
 
-	models, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: cliEnv(binary)})
+	models, err := discover(context.Background(), plugin.DiscoveryAccess{Getenv: cliEnv(binary)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,14 +66,14 @@ func TestDiscoverKeepsADefaultModelNamedNowhereElse(t *testing.T) {
 
 func TestDiscoverRefusesACLIThatDoesNotAnswer(t *testing.T) {
 	binary := fakeClaude(t, signedInStatus, `{"type":"control_response","response":{"subtype":"error","request_id":"list-models"}}`)
-	if _, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: cliEnv(binary)}); !errors.Is(err, errCLIModelsUnanswered) {
+	if _, err := discover(context.Background(), plugin.DiscoveryAccess{Getenv: cliEnv(binary)}); !errors.Is(err, errCLIModelsUnanswered) {
 		t.Fatalf("err = %v, want errCLIModelsUnanswered", err)
 	}
 }
 
 func TestDiscoverSkipsTheLinesThatAreNotFrames(t *testing.T) {
 	binary := fakeClaude(t, signedInStatus, "a new version is available\n\n[\"x\"]\n\"x\"\n42\n{\"type\":\"system\",\"response\":\"x\"}\n"+cliListing)
-	models, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: cliEnv(binary)})
+	models, err := discover(context.Background(), plugin.DiscoveryAccess{Getenv: cliEnv(binary)})
 	if err != nil || len(models) != 3 {
 		t.Fatalf("models = %+v, err = %v, want the three of the listing", models, err)
 	}
@@ -86,7 +87,7 @@ func TestDiscoverRefusesAnEndlessCLIListing(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), endlessListingDeadline)
 	defer cancel()
-	_, err := discover(ctx, contracts.DiscoveryAccess{Getenv: cliEnv(binary)})
+	_, err := discover(ctx, plugin.DiscoveryAccess{Getenv: cliEnv(binary)})
 	if ctx.Err() != nil {
 		t.Fatal("the endless listing ran until the deadline")
 	}
@@ -121,8 +122,8 @@ func signedOutClaude(t *testing.T) string {
 }
 
 func TestDiscoverReportsASignedOutCLIInsteadOfItsBuiltInList(t *testing.T) {
-	models, err := discover(t.Context(), contracts.DiscoveryAccess{Getenv: cliEnv(signedOutClaude(t))})
-	if !errors.Is(err, contracts.ErrSignedOut) || len(models) != 0 {
+	models, err := discover(t.Context(), plugin.DiscoveryAccess{Getenv: cliEnv(signedOutClaude(t))})
+	if !errors.Is(err, plugin.ErrSignedOut) || len(models) != 0 {
 		t.Fatalf("models = %+v, err = %v, want ErrSignedOut and no model", models, err)
 	}
 }
@@ -133,7 +134,7 @@ func TestDiscoverKeepsTheGatewayModelsOfASignedOutCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	access := contracts.DiscoveryAccess{Gateway: creds, Policy: contracts.PolicyAll, Getenv: cliEnv(signedOutClaude(t))}
+	access := plugin.DiscoveryAccess{Gateway: creds, Policy: contracts.PolicyAll, Getenv: cliEnv(signedOutClaude(t))}
 	models, err := discoverFrom(t.Context(), access, gateway.Client(), "http://unused.invalid")
 	if err != nil || len(models) != 1 || models[0].Route != contracts.RouteGateway {
 		t.Fatalf("models = %+v, err = %v, want the one model of the gateway", models, err)
@@ -141,21 +142,21 @@ func TestDiscoverKeepsTheGatewayModelsOfASignedOutCLI(t *testing.T) {
 }
 
 func TestDiscoverRefusesALoginStatusItCannotRead(t *testing.T) {
-	_, err := discover(t.Context(), contracts.DiscoveryAccess{Getenv: cliEnv(fakeClaude(t, "not json", cliListing))})
-	if err == nil || errors.Is(err, contracts.ErrSignedOut) {
+	_, err := discover(t.Context(), plugin.DiscoveryAccess{Getenv: cliEnv(fakeClaude(t, "not json", cliListing))})
+	if err == nil || errors.Is(err, plugin.ErrSignedOut) {
 		t.Fatalf("err = %v, want an unreadable login reported as it is", err)
 	}
 }
 
 func TestDiscoverNamesAMissingCLI(t *testing.T) {
-	_, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: cliEnv("herrscher-no-such-claude")})
+	_, err := discover(context.Background(), plugin.DiscoveryAccess{Getenv: cliEnv("herrscher-no-such-claude")})
 	if !errors.Is(err, exec.ErrNotFound) {
 		t.Fatalf("err = %v, want exec.ErrNotFound", err)
 	}
 	if _, isParse := errors.AsType[*json.SyntaxError](err); isParse {
 		t.Fatalf("err = %v, want no parse error of an output that was never printed", err)
 	}
-	if _, err := discover(context.Background(), contracts.DiscoveryAccess{Getenv: cliEnv(filepath.Join(t.TempDir(), "claude"))}); err == nil {
+	if _, err := discover(context.Background(), plugin.DiscoveryAccess{Getenv: cliEnv(filepath.Join(t.TempDir(), "claude"))}); err == nil {
 		t.Fatal("a missing binary lists no error")
 	}
 }

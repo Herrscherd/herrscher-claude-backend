@@ -3,12 +3,12 @@ package claude
 import (
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func TestAssistantLineEmitsUsageTokens(t *testing.T) {
-	var events []contracts.BackendEvent
-	collect := func(e contracts.BackendEvent) { events = append(events, e) }
+	var events []backend.Event
+	collect := func(e backend.Event) { events = append(events, e) }
 	p := newTurnParser()
 
 	assistant := []byte(`{"type":"assistant","message":{"usage":{"input_tokens":10,"output_tokens":42},"content":[{"type":"text","text":"hi"}]}}`)
@@ -18,7 +18,7 @@ func TestAssistantLineEmitsUsageTokens(t *testing.T) {
 
 	usageEv := lastEventOfKind(events, "usage")
 	if usageEv == nil {
-		t.Fatal("expected a usage BackendEvent from the assistant line")
+		t.Fatal("expected a usage backend.Event from the assistant line")
 	}
 	if usageEv.OutTokens != 42 || usageEv.InTokens != 10 {
 		t.Fatalf("usage tokens: got in=%d out=%d, want in=10 out=42", usageEv.InTokens, usageEv.OutTokens)
@@ -26,8 +26,8 @@ func TestAssistantLineEmitsUsageTokens(t *testing.T) {
 }
 
 func TestResultLineCarriesUsageTokens(t *testing.T) {
-	var events []contracts.BackendEvent
-	collect := func(e contracts.BackendEvent) { events = append(events, e) }
+	var events []backend.Event
+	collect := func(e backend.Event) { events = append(events, e) }
 	p := newTurnParser()
 
 	result := []byte(`{"type":"result","session_id":"s1","result":"done","total_cost_usd":0.0042,"usage":{"input_tokens":100,"output_tokens":250}}`)
@@ -43,12 +43,12 @@ func TestResultLineCarriesUsageTokens(t *testing.T) {
 	}
 	resultEv := lastEventOfKind(events, "result")
 	if resultEv == nil || resultEv.OutTokens != 250 {
-		t.Fatalf("expected result BackendEvent with OutTokens=250, got %+v", resultEv)
+		t.Fatalf("expected result backend.Event with OutTokens=250, got %+v", resultEv)
 	}
 }
 
-func lastEventOfKind(events []contracts.BackendEvent, kind string) *contracts.BackendEvent {
-	var found *contracts.BackendEvent
+func lastEventOfKind(events []backend.Event, kind string) *backend.Event {
+	var found *backend.Event
 	for i := range events {
 		if events[i].Kind == kind {
 			found = &events[i]

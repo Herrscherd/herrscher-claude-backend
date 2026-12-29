@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-backend-kit/workspace"
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func readJSONObject(t *testing.T, path string) map[string]any {
@@ -45,9 +45,9 @@ func listOf(t *testing.T, value any) []any {
 
 func TestPreparedMCPConfigListsEnabledServersWithTheirTransport(t *testing.T) {
 	dir := t.TempDir()
-	err := workspacePreparer{}.PrepareWorkspace(context.Background(), contracts.Workspace{
+	err := workspacePreparer{}.PrepareWorkspace(context.Background(), backend.Workspace{
 		Dir: dir,
-		Servers: []contracts.MCPServer{
+		Servers: []backend.MCPServer{
 			{Name: "files", Command: "files-mcp", Args: []string{"--root", "/work"}, Env: map[string]string{"TOKEN_FILE": "/x"}},
 			{Name: "remote", URL: "https://mcp.example/v1", Headers: map[string]string{"X-Scope": "team"}},
 			{Name: "parked", Command: "parked-mcp", Disabled: true},
@@ -75,10 +75,10 @@ func TestPreparedMCPConfigListsEnabledServersWithTheirTransport(t *testing.T) {
 
 func TestPreparedSettingsGroupEachHookUnderItsEventWithQuotedWords(t *testing.T) {
 	dir := t.TempDir()
-	err := workspacePreparer{}.PrepareWorkspace(context.Background(), contracts.Workspace{
+	err := workspacePreparer{}.PrepareWorkspace(context.Background(), backend.Workspace{
 		Dir:   dir,
 		Agent: "rho",
-		Hooks: []contracts.Hook{{Event: "PreToolUse", Command: []string{"/opt/my bin/herrscher", "approve", "--rtk"}}},
+		Hooks: []backend.Hook{{Event: "PreToolUse", Command: []string{"/opt/my bin/herrscher", "approve", "--rtk"}}},
 	})
 	if err != nil {
 		t.Fatalf("PrepareWorkspace: %v", err)
@@ -101,10 +101,10 @@ func TestPreparedSettingsKeepTheUsersOwnHooks(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, ".claude", "settings.json"), []byte(existing), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	err := workspacePreparer{}.PrepareWorkspace(context.Background(), contracts.Workspace{
+	err := workspacePreparer{}.PrepareWorkspace(context.Background(), backend.Workspace{
 		Dir:   dir,
 		Agent: "rho",
-		Hooks: []contracts.Hook{{Event: "PreToolUse", Command: []string{"herrscher", "approve"}}},
+		Hooks: []backend.Hook{{Event: "PreToolUse", Command: []string{"herrscher", "approve"}}},
 	})
 	if err != nil {
 		t.Fatalf("PrepareWorkspace: %v", err)
@@ -121,10 +121,10 @@ func TestPreparedSettingsKeepTheUsersOwnHooks(t *testing.T) {
 
 func TestPreparingTwiceAddsEachHookGroupOnce(t *testing.T) {
 	dir := t.TempDir()
-	session := contracts.Workspace{
+	session := backend.Workspace{
 		Dir:   dir,
 		Agent: "rho",
-		Hooks: []contracts.Hook{{Event: "PreToolUse", Command: []string{"herrscher", "approve"}}},
+		Hooks: []backend.Hook{{Event: "PreToolUse", Command: []string{"herrscher", "approve"}}},
 	}
 	for range 2 {
 		if err := (workspacePreparer{}).PrepareWorkspace(context.Background(), session); err != nil {
@@ -139,16 +139,16 @@ func TestPreparingTwiceAddsEachHookGroupOnce(t *testing.T) {
 }
 
 func TestWorkspaceRefusesAnEmptyDirectory(t *testing.T) {
-	err := workspacePreparer{}.PrepareWorkspace(context.Background(), contracts.Workspace{})
+	err := workspacePreparer{}.PrepareWorkspace(context.Background(), backend.Workspace{})
 	if !errors.Is(err, workspace.ErrNoDirectory) {
 		t.Fatalf("err = %v, want workspace.ErrNoDirectory", err)
 	}
 }
 
 func TestWorkspaceRefusesAServerWithNeitherCommandNorURL(t *testing.T) {
-	err := workspacePreparer{}.PrepareWorkspace(context.Background(), contracts.Workspace{
+	err := workspacePreparer{}.PrepareWorkspace(context.Background(), backend.Workspace{
 		Dir:     t.TempDir(),
-		Servers: []contracts.MCPServer{{Name: "empty"}},
+		Servers: []backend.MCPServer{{Name: "empty"}},
 	})
 	if !errors.Is(err, ErrWorkspaceServer) {
 		t.Fatalf("err = %v, want ErrWorkspaceServer", err)
@@ -163,10 +163,10 @@ func TestWorkspaceRefusesAHooksValueThatIsNotAnObject(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, ".claude", "settings.json"), []byte(`{"hooks":[]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	err := workspacePreparer{}.PrepareWorkspace(context.Background(), contracts.Workspace{
+	err := workspacePreparer{}.PrepareWorkspace(context.Background(), backend.Workspace{
 		Dir:   dir,
 		Agent: "rho",
-		Hooks: []contracts.Hook{{Event: "PreToolUse", Command: []string{"herrscher"}}},
+		Hooks: []backend.Hook{{Event: "PreToolUse", Command: []string{"herrscher"}}},
 	})
 	if !errors.Is(err, ErrSettingsHooksShape) {
 		t.Fatalf("err = %v, want ErrSettingsHooksShape", err)
@@ -175,9 +175,9 @@ func TestWorkspaceRefusesAHooksValueThatIsNotAnObject(t *testing.T) {
 
 func TestPreparedMCPConfigLeavesOutAServerTheSessionConfigurationCarries(t *testing.T) {
 	dir := t.TempDir()
-	err := workspacePreparer{}.PrepareWorkspace(context.Background(), contracts.Workspace{
+	err := workspacePreparer{}.PrepareWorkspace(context.Background(), backend.Workspace{
 		Dir: dir,
-		Servers: []contracts.MCPServer{
+		Servers: []backend.MCPServer{
 			{Name: "remote", Command: "/opt/herrscher", Args: []string{"mcp", "relay", "remote", "https://mcp.example/v1"}, OAuth: true},
 			{Name: "files", Command: "files-mcp"},
 		},

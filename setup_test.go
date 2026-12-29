@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-backend-kit/assets"
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n/i18ntest"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 type setupShell struct {
@@ -39,14 +39,14 @@ func (s *setupSite) getJSON(_ context.Context, url string, header http.Header, _
 }
 
 func TestTheRegisteredSetupIsValid(t *testing.T) {
-	plugins := contracts.Default.Plugins()
+	plugins := plugin.Default.Plugins()
 	found := false
 	for index := range plugins {
 		if plugins[index].Manifest.Kind != backendKind {
 			continue
 		}
 		found = plugins[index].Setup != nil
-		if err := contracts.ValidateSetup(&plugins[index]); err != nil {
+		if err := plugin.ValidateSetup(&plugins[index]); err != nil {
 			t.Fatalf("ValidateSetup = %v, want nil", err)
 		}
 	}
@@ -60,17 +60,17 @@ func TestSetupLoginReadsTheAccountOfTheCLI(t *testing.T) {
 	broken := errors.New("exit status 1")
 	cases := map[string]struct {
 		shell setupShell
-		want  contracts.SetupResult
+		want  plugin.SetupResult
 	}{
-		"subscription": {setupShell{reply: `{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"max"}`}, contracts.SetupResult{State: contracts.SetupSignedIn, Name: "max"}},
-		"no plan":      {setupShell{reply: `{"loggedIn":true,"authMethod":"console"}`}, contracts.SetupResult{State: contracts.SetupSignedIn, Name: "console"}},
-		"signed out":   {setupShell{reply: `{"loggedIn":false}`, err: broken}, contracts.SetupResult{State: contracts.SetupSignedOut}},
-		"no CLI":       {setupShell{err: &exec.Error{Name: backendKind, Err: exec.ErrNotFound}}, contracts.SetupResult{State: contracts.SetupCommandMissing, Name: backendKind}},
-		"not JSON":     {setupShell{reply: "oops", err: broken}, contracts.SetupResult{Err: broken}},
+		"subscription": {setupShell{reply: `{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"max"}`}, plugin.SetupResult{State: plugin.SetupSignedIn, Name: "max"}},
+		"no plan":      {setupShell{reply: `{"loggedIn":true,"authMethod":"console"}`}, plugin.SetupResult{State: plugin.SetupSignedIn, Name: "console"}},
+		"signed out":   {setupShell{reply: `{"loggedIn":false}`, err: broken}, plugin.SetupResult{State: plugin.SetupSignedOut}},
+		"no CLI":       {setupShell{err: &exec.Error{Name: backendKind, Err: exec.ErrNotFound}}, plugin.SetupResult{State: plugin.SetupCommandMissing, Name: backendKind}},
+		"not JSON":     {setupShell{reply: "oops", err: broken}, plugin.SetupResult{Err: broken}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			got := checkSetupLogin(t.Context(), contracts.SetupProbe{Command: tc.shell.command})
+			got := checkSetupLogin(t.Context(), plugin.SetupProbe{Command: tc.shell.command})
 			if got.State != tc.want.State || got.Name != tc.want.Name || !errors.Is(got.Err, tc.want.Err) {
 				t.Fatalf("check = %+v, want %+v", got, tc.want)
 			}
@@ -79,7 +79,7 @@ func TestSetupLoginReadsTheAccountOfTheCLI(t *testing.T) {
 			}
 		})
 	}
-	if got := checkSetupLogin(t.Context(), contracts.SetupProbe{Command: (&setupShell{reply: "oops"}).command}); got.Err == nil {
+	if got := checkSetupLogin(t.Context(), plugin.SetupProbe{Command: (&setupShell{reply: "oops"}).command}); got.Err == nil {
 		t.Fatalf("check = %+v, want the unreadable status reported", got)
 	}
 }
@@ -88,22 +88,22 @@ func TestSetupKeyIsCheckedAgainstTheAPI(t *testing.T) {
 	cases := map[string]struct {
 		site setupSite
 		key  string
-		want contracts.SetupState
+		want plugin.SetupState
 		err  error
 	}{
-		"accepted":  {site: setupSite{status: http.StatusOK}, key: "sk-ant-good", want: contracts.SetupKeyAccepted},
-		"refused":   {site: setupSite{status: http.StatusUnauthorized}, key: "sk-ant-bad", want: contracts.SetupKeyRefused},
-		"forbidden": {site: setupSite{status: http.StatusForbidden}, key: "sk-ant-bad", want: contracts.SetupKeyRefused},
-		"outage":    {site: setupSite{status: http.StatusBadGateway}, key: "sk-ant-good", err: contracts.ErrSetupStatus},
-		"empty":     {key: " ", want: contracts.SetupKeyEmpty},
+		"accepted":  {site: setupSite{status: http.StatusOK}, key: "sk-ant-good", want: plugin.SetupKeyAccepted},
+		"refused":   {site: setupSite{status: http.StatusUnauthorized}, key: "sk-ant-bad", want: plugin.SetupKeyRefused},
+		"forbidden": {site: setupSite{status: http.StatusForbidden}, key: "sk-ant-bad", want: plugin.SetupKeyRefused},
+		"outage":    {site: setupSite{status: http.StatusBadGateway}, key: "sk-ant-good", err: plugin.ErrSetupStatus},
+		"empty":     {key: " ", want: plugin.SetupKeyEmpty},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			got := checkSetupKey(t.Context(), contracts.SetupProbe{Values: map[string]string{setupFieldKey: tc.key}, GetJSON: tc.site.getJSON})
+			got := checkSetupKey(t.Context(), plugin.SetupProbe{Values: map[string]string{setupFieldKey: tc.key}, GetJSON: tc.site.getJSON})
 			if got.State != tc.want || !errors.Is(got.Err, tc.err) {
 				t.Fatalf("check = %+v, want state %d, err %v", got, tc.want, tc.err)
 			}
-			if tc.want == contracts.SetupKeyEmpty {
+			if tc.want == plugin.SetupKeyEmpty {
 				return
 			}
 			if tc.site.url != "https://api.anthropic.com/v1/models" || tc.site.header.Get("X-Api-Key") != tc.key || tc.site.header.Get("Anthropic-Version") == "" {

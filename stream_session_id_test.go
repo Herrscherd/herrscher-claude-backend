@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -74,7 +75,7 @@ func TestInitLineAloneCountsAsATakenTurn(t *testing.T) {
 	}
 
 	var kinds []string
-	_, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "first"}, func(e contracts.BackendEvent) {
+	_, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "first"}, func(e backend.Event) {
 		kinds = append(kinds, e.Kind)
 	})
 	if !errors.Is(err, io.EOF) {

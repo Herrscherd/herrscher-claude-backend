@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
@@ -93,7 +94,7 @@ func TestRespondKeepsThePartialTextOfADeadTurn(t *testing.T) {
 	}
 
 	var kinds, texts []string
-	_, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "hi", Language: i18n.English}, func(e contracts.BackendEvent) {
+	_, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "hi", Language: i18n.English}, func(e backend.Event) {
 		kinds = append(kinds, e.Kind)
 		if e.Kind == "text" {
 			texts = append(texts, e.Detail)
@@ -121,7 +122,7 @@ func TestRespondResendsThePromptOnceWhenTheCLIDiesBeforeAnyEvent(t *testing.T) {
 	}
 
 	var kinds []string
-	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "hi"}, func(e contracts.BackendEvent) {
+	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "hi"}, func(e backend.Event) {
 		kinds = append(kinds, e.Kind)
 	})
 	if err != nil {
@@ -152,7 +153,7 @@ func TestTextAfterAResetHasNoSeparator(t *testing.T) {
 	}
 
 	var kinds, texts []string
-	_, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "hi"}, func(e contracts.BackendEvent) {
+	_, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "hi"}, func(e backend.Event) {
 		kinds = append(kinds, e.Kind)
 		if e.Kind == "text" {
 			texts = append(texts, e.Detail)
@@ -180,7 +181,7 @@ func TestHookLineAloneDoesNotCountAsATakenTurn(t *testing.T) {
 	}
 
 	var kinds []string
-	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "hi"}, func(e contracts.BackendEvent) {
+	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "hi"}, func(e backend.Event) {
 		kinds = append(kinds, e.Kind)
 	})
 	if err != nil {
@@ -230,7 +231,7 @@ func assertHookLineIsNotResumed(t *testing.T, priorID string, wantResume []strin
 	}
 
 	var kinds []string
-	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "hi"}, func(e contracts.BackendEvent) {
+	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "hi"}, func(e backend.Event) {
 		kinds = append(kinds, e.Kind)
 	})
 	if err != nil {

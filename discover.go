@@ -13,6 +13,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const (
@@ -103,7 +104,7 @@ func (e *apiEffort) readField(decoder *json.Decoder) error {
 	return nil
 }
 
-func discover(ctx context.Context, access contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+func discover(ctx context.Context, access plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 	return discoverFrom(ctx, access, newModelsClient(), anthropicAPIBaseURL)
 }
 
@@ -119,7 +120,7 @@ func keepKeyOnSameHostHTTPS(next *http.Request, via []*http.Request) error {
 	return nil
 }
 
-func discoverFrom(ctx context.Context, access contracts.DiscoveryAccess, client *http.Client, nativeBaseURL string) ([]contracts.ModelSpec, error) {
+func discoverFrom(ctx context.Context, access plugin.DiscoveryAccess, client *http.Client, nativeBaseURL string) ([]contracts.ModelSpec, error) {
 	var specs []contracts.ModelSpec
 	if access.Gateway.BaseURL() != "" && access.Gateway.Token() != "" {
 		gateway, err := listModels(ctx, client, access.Gateway.BaseURL(), access.Gateway.Token(), contracts.RouteGateway)
@@ -132,7 +133,7 @@ func discoverFrom(ctx context.Context, access contracts.DiscoveryAccess, client 
 		return specs, nil
 	}
 	native, err := listNativeModels(ctx, access.Getenv, client, nativeBaseURL)
-	if errors.Is(err, contracts.ErrSignedOut) && len(specs) > 0 {
+	if errors.Is(err, plugin.ErrSignedOut) && len(specs) > 0 {
 		return specs, nil
 	}
 	if err != nil {
@@ -150,7 +151,7 @@ func listNativeModels(ctx context.Context, getenv func(string) string, client *h
 		return nil, err
 	}
 	if signedOut {
-		return nil, contracts.ErrSignedOut
+		return nil, plugin.ErrSignedOut
 	}
 	return listCLIModels(ctx, getenv)
 }

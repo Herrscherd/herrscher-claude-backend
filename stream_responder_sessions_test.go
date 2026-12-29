@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
@@ -61,7 +62,7 @@ func assertRespondNamesClosedSession(t *testing.T, r *streamResponder, lang i18n
 
 func assertCompactNamesClosedSession(t *testing.T, r *streamResponder, lang i18n.Language, want string) {
 	t.Helper()
-	_, err := compactWithin(context.Background(), t, r, contracts.CompactRequest{Session: contracts.SessionInfo{Language: lang}}, nil)
+	_, err := compactWithin(context.Background(), t, r, backend.CompactRequest{Session: contracts.SessionInfo{Language: lang}}, nil)
 	if !errors.Is(err, ErrResponderClosed) {
 		t.Fatalf("Compact: errors.Is(err, ErrResponderClosed) = false for %v", err)
 	}

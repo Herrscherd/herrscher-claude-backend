@@ -4,14 +4,15 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
-func collectLines(t *testing.T, lines ...string) []contracts.BackendEvent {
+func collectLines(t *testing.T, lines ...string) []backend.Event {
 	t.Helper()
-	var got []contracts.BackendEvent
+	var got []backend.Event
 	p := newTurnParser()
 	for _, ln := range lines {
-		if _, _, err := p.parseLine([]byte(ln), func(e contracts.BackendEvent) { got = append(got, e) }); err != nil {
+		if _, _, err := p.parseLine([]byte(ln), func(e backend.Event) { got = append(got, e) }); err != nil {
 			t.Fatalf("parseLine(%s): %v", ln, err)
 		}
 	}

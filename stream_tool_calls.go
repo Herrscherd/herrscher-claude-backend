@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const maxToolErrorRunes = 200
@@ -28,9 +29,9 @@ func (w *onceWarning) claim() bool {
 	return true
 }
 
-func (p *turnParser) toolStart(block contentBlock) contracts.BackendEvent {
+func (p *turnParser) toolStart(block contentBlock) backend.Event {
 	read := readToolInput(block.Name, block.Input)
-	event := contracts.BackendEvent{Kind: contracts.BackendKindTool, Tool: block.Name, Detail: read.detail}
+	event := backend.Event{Kind: backend.KindTool, Tool: block.Name, Detail: read.detail}
 	if p.calls.Begin(block.ID, block.Name) {
 		event.ToolCall = p.startedCall(block.ID, block.Name, read)
 	}
@@ -62,16 +63,16 @@ func (p *turnParser) warnSkillRefused() {
 	}
 }
 
-func (p *turnParser) toolFinish(block toolResultBlock) (contracts.BackendEvent, bool) {
+func (p *turnParser) toolFinish(block toolResultBlock) (backend.Event, bool) {
 	tool, open := p.calls.Finish(block.ToolUseID)
 	if !open {
-		return contracts.BackendEvent{}, false
+		return backend.Event{}, false
 	}
 	if block.IsError.malformed {
 		if p.flagWarning.claim() {
 			slog.Warn(flagMessage)
 		}
-		return contracts.BackendEvent{}, false
+		return backend.Event{}, false
 	}
 	texts, readable := readToolResult(block.Content)
 	call := &contracts.ToolCall{ID: block.ToolUseID, Tool: tool, State: contracts.ToolCallSucceeded, OutputBytes: toolResultSize(texts, readable)}
@@ -79,7 +80,7 @@ func (p *turnParser) toolFinish(block toolResultBlock) (contracts.BackendEvent, 
 		call.State = contracts.ToolCallFailed
 		call.Error = truncateRunes(strings.TrimSpace(strings.Join(texts, "\n")), maxToolErrorRunes)
 	}
-	return contracts.BackendEvent{Kind: contracts.BackendKindToolDone, ToolCall: call}, true
+	return backend.Event{Kind: backend.KindToolDone, ToolCall: call}, true
 }
 
 func (p *turnParser) warnUnclaimedTask() {

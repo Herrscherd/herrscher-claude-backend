@@ -4,15 +4,15 @@ import (
 	"path/filepath"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const assistantLine = `{"type":"assistant","timestamp":"2026-12-09T10:00:00Z","sessionId":"s1","requestId":"r1","message":{"id":"m1","model":"claude-alpha","usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":2,"cache_creation_input_tokens":3,"speed":"fast","cache_creation":{"ephemeral_1h_input_tokens":1}}}}`
 
-func readEvents(reader contracts.TranscriptReader, lines ...string) []contracts.TokenEvent {
-	var events []contracts.TokenEvent
+func readEvents(reader backend.TranscriptReader, lines ...string) []backend.TokenEvent {
+	var events []backend.TokenEvent
 	for _, line := range lines {
-		reader.Line([]byte(line), func(event contracts.TokenEvent) { events = append(events, event) })
+		reader.Line([]byte(line), func(event backend.TokenEvent) { events = append(events, event) })
 	}
 	return events
 }

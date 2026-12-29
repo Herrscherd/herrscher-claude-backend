@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func keyEnv(key string) func(string) string {
@@ -53,7 +54,7 @@ func TestDiscoverNativeSendsKeyAndFollowsPages(t *testing.T) {
 	}))
 	defer server.Close()
 
-	models, err := discoverFrom(context.Background(), contracts.DiscoveryAccess{Getenv: keyEnv("sk-test")}, server.Client(), server.URL)
+	models, err := discoverFrom(context.Background(), plugin.DiscoveryAccess{Getenv: keyEnv("sk-test")}, server.Client(), server.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +88,7 @@ func TestDiscoverGatewayUsesGatewayRouteAndPrefix(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	models, err := discoverFrom(context.Background(), contracts.DiscoveryAccess{Gateway: creds, Policy: contracts.PolicyGatewayOnly, Getenv: keyEnv("sk-ignored")}, server.Client(), "http://unused.invalid")
+	models, err := discoverFrom(context.Background(), plugin.DiscoveryAccess{Gateway: creds, Policy: contracts.PolicyGatewayOnly, Getenv: keyEnv("sk-ignored")}, server.Client(), "http://unused.invalid")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +116,7 @@ func TestDiscoverAllPolicyListsNativeAndGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	models, err := discoverFrom(context.Background(), contracts.DiscoveryAccess{Gateway: creds, Policy: contracts.PolicyAll, Getenv: keyEnv("sk-test")}, native.Client(), native.URL)
+	models, err := discoverFrom(context.Background(), plugin.DiscoveryAccess{Gateway: creds, Policy: contracts.PolicyAll, Getenv: keyEnv("sk-test")}, native.Client(), native.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +133,7 @@ func TestDiscoverGatewayOnlyWithCredentialsNeverCallsNative(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	models, err := discoverFrom(context.Background(), contracts.DiscoveryAccess{Gateway: creds, Policy: contracts.PolicyGatewayOnly, Getenv: keyEnv("sk-test")}, native.Client(), native.URL)
+	models, err := discoverFrom(context.Background(), plugin.DiscoveryAccess{Gateway: creds, Policy: contracts.PolicyGatewayOnly, Getenv: keyEnv("sk-test")}, native.Client(), native.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +148,7 @@ func TestDiscoverGatewayOnlyWithCredentialsNeverCallsNative(t *testing.T) {
 func TestDiscoverGatewayOnlyWithoutCredentialsListsNothing(t *testing.T) {
 	native, nativeHits := countingModelsServer(t, `{"data":[{"id":"claude-sonnet-6","display_name":"Sonnet 6","type":"model","lifecycle":"active"}],"has_more":false,"last_id":"claude-sonnet-6"}`)
 
-	models, err := discoverFrom(context.Background(), contracts.DiscoveryAccess{Policy: contracts.PolicyGatewayOnly, Getenv: keyEnv("sk-test")}, native.Client(), native.URL)
+	models, err := discoverFrom(context.Background(), plugin.DiscoveryAccess{Policy: contracts.PolicyGatewayOnly, Getenv: keyEnv("sk-test")}, native.Client(), native.URL)
 	if err != nil || models != nil {
 		t.Fatalf("discover = %v, %v; want nil, nil", models, err)
 	}
@@ -230,7 +231,7 @@ func TestDiscoverFailureIsAnError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := discoverFrom(context.Background(), contracts.DiscoveryAccess{Getenv: keyEnv("sk-test")}, server.Client(), server.URL)
+	_, err := discoverFrom(context.Background(), plugin.DiscoveryAccess{Getenv: keyEnv("sk-test")}, server.Client(), server.URL)
 	if !errors.Is(err, errModelsStatus) {
 		t.Fatalf("err = %v, want errModelsStatus", err)
 	}
@@ -271,7 +272,7 @@ func TestDiscoverFollowsSameHostHTTPSRedirectKeepingKey(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := discoverFrom(context.Background(), contracts.DiscoveryAccess{Getenv: keyEnv("sk-test")}, tlsModelsClient(server), server.URL)
+	_, err := discoverFrom(context.Background(), plugin.DiscoveryAccess{Getenv: keyEnv("sk-test")}, tlsModelsClient(server), server.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +295,7 @@ func TestDiscoverNeverResendsKeyOnRedirect(t *testing.T) {
 	}))
 	defer redirecting.Close()
 
-	_, err := discoverFrom(context.Background(), contracts.DiscoveryAccess{Getenv: keyEnv("sk-test")}, tlsModelsClient(redirecting), redirecting.URL)
+	_, err := discoverFrom(context.Background(), plugin.DiscoveryAccess{Getenv: keyEnv("sk-test")}, tlsModelsClient(redirecting), redirecting.URL)
 	if !errors.Is(err, errModelsRedirect) {
 		t.Fatalf("err = %v, want errModelsRedirect", err)
 	}
@@ -318,7 +319,7 @@ func TestDiscoverNeverFollowsRedirectToPlainHTTP(t *testing.T) {
 		return transport.RoundTrip(request)
 	})
 
-	_, err := discoverFrom(context.Background(), contracts.DiscoveryAccess{Getenv: keyEnv("sk-test")}, client, redirecting.URL)
+	_, err := discoverFrom(context.Background(), plugin.DiscoveryAccess{Getenv: keyEnv("sk-test")}, client, redirecting.URL)
 	if !errors.Is(err, errModelsRedirect) {
 		t.Fatalf("err = %v, want errModelsRedirect", err)
 	}

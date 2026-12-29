@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const keepaliveFreshCLI = `log=$1; shift; echo "$*" >> "$log"; while read line; do printf '%s\n' '{"type":"system","subtype":"init","session_id":"sid-new"}' '{"type":"result","is_error":false,"result":"done","session_id":"sid-new"}'; done`
@@ -19,39 +20,39 @@ const (
 
 const refusedOnLaterTurnCLI = `log=$1; shift; echo "$*" >> "$log"; n=$(wc -l < "$log"); read line; case "$n" in 1) printf '%s\n' '{"type":"system","subtype":"init","session_id":"sid-old"}'; exit 1;; 2) printf '%s\n' '{"type":"result","is_error":true,"subtype":"error_during_execution","session_id":"sid-old","errors":["No conversation found with session ID: sid-old"]}'; exit 1;; esac; printf '%s\n' '{"type":"system","subtype":"init","session_id":"sid-new"}' '{"type":"result","is_error":false,"result":"fresh","session_id":"sid-new"}'`
 
-func recordEvents(events *[]contracts.BackendEvent) func(contracts.BackendEvent) {
-	return func(event contracts.BackendEvent) {
+func recordEvents(events *[]backend.Event) func(backend.Event) {
+	return func(event backend.Event) {
 		*events = append(*events, event)
 	}
 }
 
-func lifecycleKinds(events []contracts.BackendEvent) []string {
+func lifecycleKinds(events []backend.Event) []string {
 	var kinds []string
 	for i := range events {
-		if events[i].Kind == contracts.BackendKindNotice || events[i].Kind == "reset" {
+		if events[i].Kind == backend.KindNotice || events[i].Kind == "reset" {
 			kinds = append(kinds, events[i].Kind)
 		}
 	}
 	return kinds
 }
 
-func requireLostResumeEvents(t *testing.T, events []contracts.BackendEvent) {
+func requireLostResumeEvents(t *testing.T, events []backend.Event) {
 	t.Helper()
-	requireLifecycleKinds(t, events, []string{contracts.BackendKindNotice, "reset"}, "a lost resume gives one notice, then the reset")
+	requireLifecycleKinds(t, events, []string{backend.KindNotice, "reset"}, "a lost resume gives one notice, then the reset")
 }
 
-func requireLostAfterRelaunchEvents(t *testing.T, events []contracts.BackendEvent) {
+func requireLostAfterRelaunchEvents(t *testing.T, events []backend.Event) {
 	t.Helper()
-	requireLifecycleKinds(t, events, []string{"reset", contracts.BackendKindNotice, "reset"}, "each relaunch gives a reset, and the lost resume adds one notice before its reset")
+	requireLifecycleKinds(t, events, []string{"reset", backend.KindNotice, "reset"}, "each relaunch gives a reset, and the lost resume adds one notice before its reset")
 }
 
-func requireLifecycleKinds(t *testing.T, events []contracts.BackendEvent, want []string, why string) {
+func requireLifecycleKinds(t *testing.T, events []backend.Event, want []string, why string) {
 	t.Helper()
 	if !slices.Equal(lifecycleKinds(events), want) {
 		t.Fatalf("lifecycle events = %q, want %q: %s", lifecycleKinds(events), want, why)
 	}
 	for i := range events {
-		if events[i].Kind != contracts.BackendKindNotice {
+		if events[i].Kind != backend.KindNotice {
 			continue
 		}
 		notice := events[i].Notice
@@ -69,7 +70,7 @@ func TestRefusalOnTheFirstLaunchOfALaterTurnEmitsTheNoticeBeforeTheReset(t *test
 	if _, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "first"}, nil); err == nil {
 		t.Fatal("the first turn: the CLI takes the turn and then fails it, want an error")
 	}
-	var events []contracts.BackendEvent
+	var events []backend.Event
 	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "second"}, recordEvents(&events))
 	if err != nil || reply != "fresh" {
 		t.Fatalf("reply %q, err %v: a refusal on the first launch of a later turn must answer with a fresh session", reply, err)
@@ -84,7 +85,7 @@ func TestRefusalBeforeAnyAcceptedTurnEmitsTheResumeLostNoticeBeforeTheReset(t *t
 	log := filepath.Join(t.TempDir(), "spawns.log")
 	r := newStreamResponder(context.Background(), fakeCLIBase(log, realRefusalCLI), "", "sid-old", "", nil)
 
-	var events []contracts.BackendEvent
+	var events []backend.Event
 	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "first"}, recordEvents(&events))
 	if err != nil || reply != "fresh" {
 		t.Fatalf("reply %q, err %v: a refused resume must answer with a fresh session", reply, err)
@@ -101,7 +102,7 @@ func TestRefusalAfterAnAcceptedTurnEmitsTheResumeLostNoticeBeforeTheReset(t *tes
 	if _, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "first"}, nil); err != nil {
 		t.Fatalf("first turn, the resume is accepted: %v", err)
 	}
-	var events []contracts.BackendEvent
+	var events []backend.Event
 	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "second"}, recordEvents(&events))
 	if err != nil || reply != "fresh" {
 		t.Fatalf("reply %q, err %v: a refusal of the id after an accepted turn must answer with a fresh session", reply, err)
@@ -116,7 +117,7 @@ func TestResumeNeverAcceptedEmitsTheResumeLostNoticeBeforeTheReset(t *testing.T)
 	log := filepath.Join(t.TempDir(), "spawns.log")
 	r := newStreamResponder(context.Background(), fakeCLIBase(log, resumeNeverAcceptedCLI), "", "sid-old", "", nil)
 
-	var events []contracts.BackendEvent
+	var events []backend.Event
 	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "first"}, recordEvents(&events))
 	if err != nil || reply != "done" {
 		t.Fatalf("reply %q, err %v: a resume that never took a line must fall back to a fresh session", reply, err)
@@ -133,7 +134,7 @@ func TestTwoSilentDeathsAfterAnAcceptedTurnEmitTheResumeLostNoticeBeforeTheReset
 	if _, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "first"}, nil); err != nil {
 		t.Fatalf("first turn, the resume is accepted: %v", err)
 	}
-	var events []contracts.BackendEvent
+	var events []backend.Event
 	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "second"}, recordEvents(&events))
 	if err != nil || reply != "done" {
 		t.Fatalf("reply %q, err %v: two silent deaths on the accepted id must fall back to a fresh session", reply, err)
@@ -147,7 +148,7 @@ func TestFreshSessionDeathEmitsTheResetWithoutAResumeLostNotice(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "spawns.log")
 	r := newStreamResponder(context.Background(), fakeCLIBase(log, freshDiesOnceCLI), "", "", "", nil)
 
-	var events []contracts.BackendEvent
+	var events []backend.Event
 	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "first"}, recordEvents(&events))
 	if err != nil || reply != "ok" {
 		t.Fatalf("reply %q, err %v: a fresh session dying once is relaunched", reply, err)
@@ -163,7 +164,7 @@ func TestSilentDeathAfterAnAcceptedResumeEmitsOneResetAndNoNotice(t *testing.T) 
 	log := filepath.Join(t.TempDir(), "spawns.log")
 	r := newStreamResponder(context.Background(), fakeCLIBase(log, resumeLostAfterAcceptedTurnCLI), "", "sid-old", "", nil)
 
-	var events []contracts.BackendEvent
+	var events []backend.Event
 	if _, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "first"}, recordEvents(&events)); err != nil {
 		t.Fatalf("first turn, the resume is accepted: %v", err)
 	}
@@ -184,11 +185,11 @@ func TestDiscardedResumeNoticeWaitsForATurnWithAListener(t *testing.T) {
 	if _, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "first, no listener"}, nil); err != nil {
 		t.Fatalf("first turn without a listener: %v", err)
 	}
-	var events []contracts.BackendEvent
+	var events []backend.Event
 	if _, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "second, with a listener"}, recordEvents(&events)); err != nil {
 		t.Fatalf("second turn with a listener: %v", err)
 	}
-	requireLifecycleKinds(t, events, []string{contracts.BackendKindNotice}, "the resume-lost notice waits for the first turn that can receive it")
+	requireLifecycleKinds(t, events, []string{backend.KindNotice}, "the resume-lost notice waits for the first turn that can receive it")
 	assertSpawnResumes(t, spawnedArgvs(t, log), []string{""})
 	mustClose(t, r)
 }

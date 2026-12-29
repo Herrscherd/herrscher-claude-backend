@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/prompt"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
@@ -172,7 +173,7 @@ func TestRunCmdLeavesSlashCommandsIntactInFrench(t *testing.T) {
 func TestCompactionNeverReceivesADirective(t *testing.T) {
 	r, sent := compactingResponder(t.Context(), successResult+successResult)
 	respondAll(t, r, contracts.Prompt{Content: "bonjour", Language: i18n.French})
-	if _, err := compactWithin(t.Context(), t, r, contracts.CompactRequest{}, nil); err != nil {
+	if _, err := compactWithin(t.Context(), t, r, backend.CompactRequest{}, nil); err != nil {
 		t.Fatalf("Compact: %v", err)
 	}
 	got := sentContents(t, sent)

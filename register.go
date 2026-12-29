@@ -5,13 +5,15 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/assets"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const backendKind = "claude"
 
 func init() {
 	texts := newMessages()
-	contracts.Register(contracts.Plugin{
+	plugin.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{
 			Kind:        backendKind,
 			DisplayName: "Claude Code",
@@ -40,7 +42,7 @@ func init() {
 		Discover:    discover,
 		Probe:       probe,
 		Limits:      limits,
-		Backend: func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
+		Backend: func(ctx context.Context, cfg contracts.PluginConfig) (backend.Backend, error) {
 			return NewBackend(ctx, Config{
 				Kind:        cfg.Get("kind"),
 				Stream:      cfg.Get("stream") != "false",
@@ -49,7 +51,7 @@ func init() {
 				Model:       cfg.Get("model"),
 				Dir:         cfg.Get("dir"),
 				ResumeID:    cfg.Get("resume"),
-				Env:         contracts.ParseEnvSetting(cfg.Get("env")),
+				Env:         backend.ParseEnvSetting(cfg.Get("env")),
 				SkillRoot:   cfg.Get("skill-root"),
 				LibraryRoot: cfg.Get("library-root"),
 			})

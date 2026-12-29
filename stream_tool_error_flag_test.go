@@ -7,6 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-backend-kit/toolcall"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func resultWithErrorFlag(id, flag string) string {
@@ -24,7 +25,7 @@ func TestNonBooleanErrorFlagEmitsNoDone(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			got := collectLines(t, bashStartLine, resultWithErrorFlag("toolu_01", c.flag))
-			if len(got) != 1 || got[0].Kind != contracts.BackendKindTool || got[0].ToolCall == nil {
+			if len(got) != 1 || got[0].Kind != backend.KindTool || got[0].ToolCall == nil {
 				t.Fatalf("want the start alone, got %+v", got)
 			}
 		})
@@ -44,7 +45,7 @@ func TestErrorFlagDecidesTheStateOfTheClosedCall(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			got := collectLines(t, bashStartLine, resultWithErrorFlag("toolu_01", c.flag))
-			if len(got) != 2 || got[1].Kind != contracts.BackendKindToolDone || got[1].ToolCall == nil {
+			if len(got) != 2 || got[1].Kind != backend.KindToolDone || got[1].ToolCall == nil {
 				t.Fatalf("want the tool_done, got %+v", got)
 			}
 			if got[1].ToolCall.State != c.want {

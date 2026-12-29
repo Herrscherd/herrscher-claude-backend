@@ -4,19 +4,21 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
-func registeredClaude(t *testing.T) contracts.Plugin {
+func registeredClaude(t *testing.T) plugin.Plugin {
 	t.Helper()
-	plugins := contracts.Default.Plugins()
+	plugins := plugin.Default.Plugins()
 	for index := range plugins {
 		if plugins[index].Manifest.Kind == backendKind {
 			return plugins[index]
 		}
 	}
 	t.Fatalf("the claude plugin is not registered")
-	return contracts.Plugin{}
+	return plugin.Plugin{}
 }
 
 func TestClaudeManifestDeclaresItsMakerAndAccess(t *testing.T) {
@@ -27,8 +29,8 @@ func TestClaudeManifestDeclaresItsMakerAndAccess(t *testing.T) {
 }
 
 func TestClaudeManifestAndCatalogPassTheContractChecks(t *testing.T) {
-	plugin := registeredClaude(t)
-	if err := contracts.ValidateManifestFacts(plugin.Manifest); err != nil {
+	declared := registeredClaude(t)
+	if err := contracts.ValidateManifestFacts(declared.Manifest); err != nil {
 		t.Fatalf("manifest refused: %v", err)
 	}
 	specs := []contracts.ModelSpec{
@@ -36,7 +38,7 @@ func TestClaudeManifestAndCatalogPassTheContractChecks(t *testing.T) {
 		withModelFacts(contracts.ModelSpec{ID: "claude-sonnet-5-6"}, "claude-sonnet-5-6"),
 		withModelFacts(contracts.ModelSpec{ID: "claude-haiku-5-5"}, "claude-haiku-5-5"),
 	}
-	if err := contracts.ValidateModelTexts(plugin.Catalog, specs); err != nil {
+	if err := plugin.ValidateModelTexts(declared.Catalog, specs); err != nil {
 		t.Fatalf("model texts refused by the real catalog: %v", err)
 	}
 }
@@ -106,4 +108,4 @@ func TestClaudeLoginIsAbsentWhenSignedOutOrUnreadable(t *testing.T) {
 	}
 }
 
-var _ contracts.LoginIdentityReader = loginStatus{}
+var _ backend.LoginIdentityReader = loginStatus{}

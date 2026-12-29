@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const (
@@ -39,7 +40,7 @@ func TestAcceptedResumeKeepsItsIDOnOneSilentDeath(t *testing.T) {
 		t.Fatal("the planted turn: the CLI dies after init, want an error")
 	}
 	var kinds []string
-	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "two"}, func(event contracts.BackendEvent) {
+	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "two"}, func(event backend.Event) {
 		kinds = append(kinds, event.Kind)
 	})
 	if err != nil {
@@ -48,7 +49,7 @@ func TestAcceptedResumeKeepsItsIDOnOneSilentDeath(t *testing.T) {
 	if reply != "again" {
 		t.Fatalf("reply = %q, want %q", reply, "again")
 	}
-	if !slices.Contains(kinds, "reset") || slices.Contains(kinds, contracts.BackendKindNotice) {
+	if !slices.Contains(kinds, "reset") || slices.Contains(kinds, backend.KindNotice) {
 		t.Fatalf("events = %q, want a reset and no notice: one silent death keeps the id, but the relaunched process starts over", kinds)
 	}
 	argvs := spawnedArgvs(t, log)
@@ -72,7 +73,7 @@ func TestTwoSilentDeathsOnTheSameAcceptedIDFallBackFreshInTheSameTurn(t *testing
 		t.Fatal("the planted turn: the CLI dies after init, want an error")
 	}
 	var kinds []string
-	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "two"}, func(event contracts.BackendEvent) {
+	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "two"}, func(event backend.Event) {
 		kinds = append(kinds, event.Kind)
 	})
 	if err != nil {
@@ -169,7 +170,7 @@ func TestRefusalAfterASilentDeathFallsBackFreshInTheSameTurn(t *testing.T) {
 		t.Fatal("the planted turn: the CLI dies after init, want an error")
 	}
 	var kinds []string
-	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "two"}, func(event contracts.BackendEvent) {
+	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "two"}, func(event backend.Event) {
 		kinds = append(kinds, event.Kind)
 	})
 	if err != nil {
@@ -238,7 +239,7 @@ func TestAcceptedThenRefusedResumeFallsBackFresh(t *testing.T) {
 		t.Fatal("the first turn: the CLI dies after init, want an error")
 	}
 	var kinds []string
-	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "refused"}, func(event contracts.BackendEvent) {
+	reply, err := respondWithin(context.Background(), t, r, contracts.Prompt{Content: "refused"}, func(event backend.Event) {
 		kinds = append(kinds, event.Kind)
 	})
 	if err != nil {

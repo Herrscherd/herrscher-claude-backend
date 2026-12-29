@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type nopWriteCloser struct{ io.Writer }
@@ -26,7 +26,7 @@ func TestStreamResponderResumeToken(t *testing.T) {
 }
 
 func TestStreamResponderIsResumeAware(*testing.T) {
-	var _ contracts.ResumeAware = (*streamResponder)(nil)
+	var _ backend.ResumeAware = (*streamResponder)(nil)
 }
 
 func TestNewBackendThreadsResumeID(t *testing.T) {

@@ -7,13 +7,14 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type oneShotResponder struct {
 	run func(ctx context.Context, p contracts.Prompt) (string, error)
 }
 
-func (o *oneShotResponder) Respond(ctx context.Context, prompt contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (o *oneShotResponder) Respond(ctx context.Context, prompt contracts.Prompt, _ func(backend.Event)) (string, error) {
 	text, err := o.run(ctx, prompt)
 	return text, localizeTurnEnd(prompt.Language, err)
 }
@@ -106,7 +107,7 @@ func refusedBeforeAnyLine(session *streamSession, turn turnResult) bool {
 	return turn.IsError && !turn.acted && turn.opening && session.resumedFrom != ""
 }
 
-func (r *streamResponder) send(ctx context.Context, session *streamSession, content string, onEvent func(contracts.BackendEvent)) (turnResult, error) {
+func (r *streamResponder) send(ctx context.Context, session *streamSession, content string, onEvent func(backend.Event)) (turnResult, error) {
 	turn, err := session.Send(ctx, content, onEvent, r.publishSessionID)
 	if turn.acted {
 		r.markAccepted()
@@ -121,7 +122,7 @@ func (r *streamResponder) currentSessionID() string {
 	return r.resumeID
 }
 
-func (r *streamResponder) Respond(ctx context.Context, prompt contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func (r *streamResponder) Respond(ctx context.Context, prompt contracts.Prompt, onEvent func(backend.Event)) (string, error) {
 	r.turnMu.Lock()
 	defer r.turnMu.Unlock()
 	endTurn, err := r.beginApprovalTurn(ctx, prompt.Language)
@@ -139,7 +140,7 @@ func (r *streamResponder) Respond(ctx context.Context, prompt contracts.Prompt, 
 	return turn.Text, nil
 }
 
-func (r *streamResponder) runTurn(ctx context.Context, content string, onEvent func(contracts.BackendEvent)) (turnResult, error) {
+func (r *streamResponder) runTurn(ctx context.Context, content string, onEvent func(backend.Event)) (turnResult, error) {
 	if r.isClosed() {
 		return turnResult{}, ErrResponderClosed
 	}
@@ -207,7 +208,7 @@ func joinDead(err, deadErr error) error {
 	return errors.Join(err, deadErr)
 }
 
-func (r *streamResponder) recoverFrom(failed *streamSession, failure turnResult, onEvent func(contracts.BackendEvent)) error {
+func (r *streamResponder) recoverFrom(failed *streamSession, failure turnResult, onEvent func(backend.Event)) error {
 	refused := refusedBeforeAnyLine(failed, failure)
 	if failed.resumedFrom != "" && !refused {
 		r.silentDeaths++
@@ -225,19 +226,19 @@ func (r *streamResponder) recoverFrom(failed *streamSession, failure turnResult,
 		if lost {
 			onEvent(resumeLostNotice())
 		}
-		onEvent(contracts.BackendEvent{Kind: "reset"})
+		onEvent(backend.Event{Kind: "reset"})
 	}
 	return closeErr
 }
 
-func resumeLostNotice() contracts.BackendEvent {
-	return contracts.BackendEvent{
-		Kind:   contracts.BackendKindNotice,
+func resumeLostNotice() backend.Event {
+	return backend.Event{
+		Kind:   backend.KindNotice,
 		Notice: &contracts.Notice{Code: contracts.CodeResumeLost},
 	}
 }
 
-func announceDiscardedResume(session *streamSession, onEvent func(contracts.BackendEvent)) {
+func announceDiscardedResume(session *streamSession, onEvent func(backend.Event)) {
 	if session.discardedResume == "" || onEvent == nil {
 		return
 	}

@@ -10,10 +10,10 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-backend-kit/workspace"
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
-func prepareInto(t *testing.T, dir string, session contracts.Workspace) {
+func prepareInto(t *testing.T, dir string, session backend.Workspace) {
 	t.Helper()
 	session.Dir = dir
 	if err := (workspacePreparer{}).PrepareWorkspace(context.Background(), session); err != nil {
@@ -27,7 +27,7 @@ func stringPointer(value string) *string {
 
 func TestMCPConfigIsWrittenWithTheHostsLayout(t *testing.T) {
 	dir := t.TempDir()
-	prepareInto(t, dir, contracts.Workspace{Servers: []contracts.MCPServer{
+	prepareInto(t, dir, backend.Workspace{Servers: []backend.MCPServer{
 		{Name: "files", Command: "files-mcp", Args: []string{"--root", "/work"}, Env: map[string]string{"TOKEN_FILE": "/x"}},
 		{Name: "remote", URL: "https://mcp.example/v1", Headers: map[string]string{"X-Scope": "team"}},
 	}})
@@ -61,7 +61,7 @@ func TestMCPConfigIsWrittenWithTheHostsLayout(t *testing.T) {
 
 func TestMCPConfigWithNoServerIsAnEmptyMap(t *testing.T) {
 	dir := t.TempDir()
-	prepareInto(t, dir, contracts.Workspace{})
+	prepareInto(t, dir, backend.Workspace{})
 	want := "{\n  \"mcpServers\": {}\n}\n"
 	if got := mustRead(t, filepath.Join(dir, mcpConfigFileName)); got != want {
 		t.Fatalf(".mcp.json = %q, want %q", got, want)
@@ -70,7 +70,7 @@ func TestMCPConfigWithNoServerIsAnEmptyMap(t *testing.T) {
 
 func TestInstructionsWithoutUserNotesAreThePersonaAlone(t *testing.T) {
 	dir := t.TempDir()
-	prepareInto(t, dir, contracts.Workspace{Instructions: contracts.Instructions{Persona: "Tu es Rho."}})
+	prepareInto(t, dir, backend.Workspace{Instructions: backend.Instructions{Persona: "Tu es Rho."}})
 	if got := mustRead(t, filepath.Join(dir, claudeDirName, instructionsFileName)); got != "Tu es Rho." {
 		t.Fatalf("CLAUDE.md = %q, want the persona alone", got)
 	}
@@ -81,7 +81,7 @@ func TestInstructionsWithoutUserNotesAreThePersonaAlone(t *testing.T) {
 
 func TestInstructionsWithUserNotesImportThemAndWriteThem(t *testing.T) {
 	dir := t.TempDir()
-	prepareInto(t, dir, contracts.Workspace{Instructions: contracts.Instructions{Persona: "Tu es Rho.", User: stringPointer("Préfère le tutoiement.")}})
+	prepareInto(t, dir, backend.Workspace{Instructions: backend.Instructions{Persona: "Tu es Rho.", User: stringPointer("Préfère le tutoiement.")}})
 	if got, want := mustRead(t, filepath.Join(dir, claudeDirName, instructionsFileName)), "Tu es Rho.\n\n@USER.md\n"; got != want {
 		t.Fatalf("CLAUDE.md = %q, want %q", got, want)
 	}
@@ -92,7 +92,7 @@ func TestInstructionsWithUserNotesImportThemAndWriteThem(t *testing.T) {
 
 func TestEmptyUserNotesAreStillImportedAsAFile(t *testing.T) {
 	dir := t.TempDir()
-	prepareInto(t, dir, contracts.Workspace{Instructions: contracts.Instructions{Persona: "Tu es Rho.", User: stringPointer("")}})
+	prepareInto(t, dir, backend.Workspace{Instructions: backend.Instructions{Persona: "Tu es Rho.", User: stringPointer("")}})
 	if got, want := mustRead(t, filepath.Join(dir, claudeDirName, instructionsFileName)), "Tu es Rho.\n\n@USER.md\n"; got != want {
 		t.Fatalf("CLAUDE.md = %q, want %q", got, want)
 	}
@@ -103,10 +103,10 @@ func TestEmptyUserNotesAreStillImportedAsAFile(t *testing.T) {
 
 func TestSettingsMergeTheModelServersAndHooks(t *testing.T) {
 	dir := t.TempDir()
-	prepareInto(t, dir, contracts.Workspace{
-		Servers:  []contracts.MCPServer{{Name: "files", Command: "files-mcp"}},
+	prepareInto(t, dir, backend.Workspace{
+		Servers:  []backend.MCPServer{{Name: "files", Command: "files-mcp"}},
 		Agent:    "rho",
-		Hooks:    []contracts.Hook{{Event: "PreToolUse", Command: []string{"herrscher", "approve"}}},
+		Hooks:    []backend.Hook{{Event: "PreToolUse", Command: []string{"herrscher", "approve"}}},
 		Settings: []byte(`{"permissions":{"allow":["Read"]},"theme":"dark"}`),
 	})
 	want := `{
@@ -142,7 +142,7 @@ func TestSettingsMergeTheModelServersAndHooks(t *testing.T) {
 func TestSettingsModelArraysAreUnitedWithTheUsersOwn(t *testing.T) {
 	dir := t.TempDir()
 	mustWrite(t, filepath.Join(dir, claudeDirName, settingsFileName), `{"permissions":{"allow":["Bash","Read"]}}`, 0o600)
-	prepareInto(t, dir, contracts.Workspace{Settings: []byte(`{"permissions":{"allow":["Read","Grep"]}}`)})
+	prepareInto(t, dir, backend.Workspace{Settings: []byte(`{"permissions":{"allow":["Read","Grep"]}}`)})
 	got := mustRead(t, filepath.Join(dir, claudeDirName, settingsFileName))
 	want := `{
   "permissions": {
@@ -162,7 +162,7 @@ func TestSettingsModelArraysAreUnitedWithTheUsersOwn(t *testing.T) {
 func TestSettingsModelRefusesAScalarTheUserSetsDifferently(t *testing.T) {
 	dir := t.TempDir()
 	mustWrite(t, filepath.Join(dir, claudeDirName, settingsFileName), `{"theme":"light"}`, 0o600)
-	err := prepareWorkspace(contracts.Workspace{Dir: dir, Settings: []byte(`{"theme":"dark"}`)})
+	err := prepareWorkspace(backend.Workspace{Dir: dir, Settings: []byte(`{"theme":"dark"}`)})
 	if !errors.Is(err, errSettingsConflict) {
 		t.Fatalf("err = %v, want errSettingsConflict", err)
 	}
@@ -172,7 +172,7 @@ func TestSettingsModelRefusesAScalarTheUserSetsDifferently(t *testing.T) {
 }
 
 func TestSettingsModelThatIsNotAnObjectIsRefused(t *testing.T) {
-	err := prepareWorkspace(contracts.Workspace{Dir: t.TempDir(), Settings: []byte(`["theme"]`)})
+	err := prepareWorkspace(backend.Workspace{Dir: t.TempDir(), Settings: []byte(`["theme"]`)})
 	if err == nil {
 		t.Fatal("a settings model that is not an object was accepted")
 	}
@@ -180,8 +180,8 @@ func TestSettingsModelThatIsNotAnObjectIsRefused(t *testing.T) {
 
 func TestDisabledServerIsNotEnabledInSettings(t *testing.T) {
 	dir := t.TempDir()
-	prepareInto(t, dir, contracts.Workspace{
-		Servers: []contracts.MCPServer{{Name: "files", Command: "files-mcp"}, {Name: "parked", Command: "parked", Disabled: true}},
+	prepareInto(t, dir, backend.Workspace{
+		Servers: []backend.MCPServer{{Name: "files", Command: "files-mcp"}, {Name: "parked", Command: "parked", Disabled: true}},
 		Agent:   "rho",
 		Hooks:   oneHook(),
 	})
@@ -193,7 +193,7 @@ func TestDisabledServerIsNotEnabledInSettings(t *testing.T) {
 
 func TestSelfToolsServerIsEnabledInTheLocalSettingsOnly(t *testing.T) {
 	dir := t.TempDir()
-	prepareInto(t, dir, contracts.Workspace{Servers: []contracts.MCPServer{
+	prepareInto(t, dir, backend.Workspace{Servers: []backend.MCPServer{
 		{Name: "files", Command: "files-mcp"},
 		{Name: selfToolsServer, Command: "/usr/bin/herrscher", Args: []string{"mcp"}},
 	}, Agent: "rho", Hooks: oneHook()})
@@ -210,7 +210,7 @@ func TestSelfToolsServerIsEnabledInTheLocalSettingsOnly(t *testing.T) {
 func TestLocalSettingsKeepTheServersAlreadyEnabled(t *testing.T) {
 	dir := t.TempDir()
 	mustWrite(t, filepath.Join(dir, claudeDirName, localSettingsFileName), `{"model":"x","enabledMcpjsonServers":["other"]}`, 0o600)
-	prepareInto(t, dir, contracts.Workspace{Servers: []contracts.MCPServer{{Name: selfToolsServer, Command: "herrscher"}}})
+	prepareInto(t, dir, backend.Workspace{Servers: []backend.MCPServer{{Name: selfToolsServer, Command: "herrscher"}}})
 	got := mustRead(t, filepath.Join(dir, claudeDirName, localSettingsFileName))
 	want := "{\n  \"model\": \"x\",\n  \"enabledMcpjsonServers\": [\n    \"other\",\n    \"herrscher\"\n  ]\n}\n"
 	if got != want {
@@ -221,7 +221,7 @@ func TestLocalSettingsKeepTheServersAlreadyEnabled(t *testing.T) {
 func TestLocalSettingsRefuseAnEnabledListThatIsNotNames(t *testing.T) {
 	dir := t.TempDir()
 	mustWrite(t, filepath.Join(dir, claudeDirName, localSettingsFileName), `{"enabledMcpjsonServers":"herrscher"}`, 0o600)
-	err := prepareWorkspace(contracts.Workspace{Dir: dir, Servers: []contracts.MCPServer{{Name: selfToolsServer, Command: "herrscher"}}})
+	err := prepareWorkspace(backend.Workspace{Dir: dir, Servers: []backend.MCPServer{{Name: selfToolsServer, Command: "herrscher"}}})
 	if !errors.Is(err, ErrSettingsEnabledList) {
 		t.Fatalf("err = %v, want ErrSettingsEnabledList", err)
 	}
@@ -229,7 +229,7 @@ func TestLocalSettingsRefuseAnEnabledListThatIsNotNames(t *testing.T) {
 
 func TestLocalSettingsAreNotWrittenWithoutTheSelfToolsServer(t *testing.T) {
 	dir := t.TempDir()
-	prepareInto(t, dir, contracts.Workspace{Servers: []contracts.MCPServer{{Name: "files", Command: "files-mcp"}}})
+	prepareInto(t, dir, backend.Workspace{Servers: []backend.MCPServer{{Name: "files", Command: "files-mcp"}}})
 	if _, err := os.Stat(filepath.Join(dir, claudeDirName, localSettingsFileName)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("settings.local.json exists without the self tools server: %v", err)
 	}
@@ -237,12 +237,12 @@ func TestLocalSettingsAreNotWrittenWithoutTheSelfToolsServer(t *testing.T) {
 
 func TestPreparingTwiceWritesTheSameBytes(t *testing.T) {
 	dir := t.TempDir()
-	session := contracts.Workspace{
-		Servers:      []contracts.MCPServer{{Name: "files", Command: "files-mcp", Env: map[string]string{"A": "1"}}, {Name: selfToolsServer, Command: "herrscher"}},
+	session := backend.Workspace{
+		Servers:      []backend.MCPServer{{Name: "files", Command: "files-mcp", Env: map[string]string{"A": "1"}}, {Name: selfToolsServer, Command: "herrscher"}},
 		Agent:        "rho",
 		Hooks:        oneHook(),
 		Settings:     []byte(`{"permissions":{"allow":["Read"]}}`),
-		Instructions: contracts.Instructions{Persona: "Tu es Rho.", User: stringPointer("notes")},
+		Instructions: backend.Instructions{Persona: "Tu es Rho.", User: stringPointer("notes")},
 	}
 	prepareInto(t, dir, session)
 	first := snapshotWorkspace(t, dir)
@@ -275,7 +275,7 @@ func TestWriteFailureOfAnInstructionFileIsReturned(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, claudeDirName, instructionsFileName), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	err := prepareWorkspace(contracts.Workspace{Dir: dir, Instructions: contracts.Instructions{Persona: "x"}})
+	err := prepareWorkspace(backend.Workspace{Dir: dir, Instructions: backend.Instructions{Persona: "x"}})
 	if !errors.Is(err, workspace.ErrNotRegular) {
 		t.Fatalf("err = %v, want workspace.ErrNotRegular", err)
 	}
@@ -284,11 +284,11 @@ func TestWriteFailureOfAnInstructionFileIsReturned(t *testing.T) {
 func TestDeclaredOwnedWorktreePathsCoverEveryFileThePreparerWrites(t *testing.T) {
 	owned := backendDeclaration().Owned.Worktree
 	dir := t.TempDir()
-	prepareInto(t, dir, contracts.Workspace{
-		Servers:      []contracts.MCPServer{{Name: "files", Command: "files-mcp"}, {Name: selfToolsServer, Command: "herrscher"}},
+	prepareInto(t, dir, backend.Workspace{
+		Servers:      []backend.MCPServer{{Name: "files", Command: "files-mcp"}, {Name: selfToolsServer, Command: "herrscher"}},
 		Agent:        "rho",
 		Hooks:        oneHook(),
-		Instructions: contracts.Instructions{Persona: "x", User: stringPointer("y")},
+		Instructions: backend.Instructions{Persona: "x", User: stringPointer("y")},
 	})
 	for _, written := range []string{
 		mcpConfigFileName,

@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
-func approvalHooks() []contracts.Hook {
-	return []contracts.Hook{{Event: "PreToolUse", Command: []string{"/bin/herrscher", "approve", "hook"}, Timeout: 900 * time.Second}}
+func approvalHooks() []backend.Hook {
+	return []backend.Hook{{Event: "PreToolUse", Command: []string{"/bin/herrscher", "approve", "hook"}, Timeout: 900 * time.Second}}
 }
 
 func onlyHandler(t *testing.T, path string) map[string]any {
@@ -25,7 +25,7 @@ func onlyHandler(t *testing.T, path string) map[string]any {
 
 func TestSettingsCarryTheTimeoutOfTheHook(t *testing.T) {
 	dir := t.TempDir()
-	prepareInto(t, dir, contracts.Workspace{Agent: "rho", Hooks: approvalHooks()})
+	prepareInto(t, dir, backend.Workspace{Agent: "rho", Hooks: approvalHooks()})
 	if got := onlyHandler(t, filepath.Join(dir, settingsRelative))["timeout"]; got != float64(900) {
 		t.Fatalf("hook timeout = %v, want 900 seconds", got)
 	}
@@ -33,7 +33,7 @@ func TestSettingsCarryTheTimeoutOfTheHook(t *testing.T) {
 
 func TestSettingsLeaveTheTimeoutToTheCLIWhenTheHookHasNone(t *testing.T) {
 	dir := t.TempDir()
-	prepareInto(t, dir, contracts.Workspace{Agent: "rho", Hooks: oneHook()})
+	prepareInto(t, dir, backend.Workspace{Agent: "rho", Hooks: oneHook()})
 	if got, set := onlyHandler(t, filepath.Join(dir, settingsRelative))["timeout"]; set {
 		t.Fatalf("hook timeout = %v, want none", got)
 	}
@@ -41,7 +41,7 @@ func TestSettingsLeaveTheTimeoutToTheCLIWhenTheHookHasNone(t *testing.T) {
 
 func TestHooksOfASessionWithoutAgentLandInTheMachineSettings(t *testing.T) {
 	dir := t.TempDir()
-	prepareInto(t, dir, contracts.Workspace{Hooks: approvalHooks()})
+	prepareInto(t, dir, backend.Workspace{Hooks: approvalHooks()})
 	if got := onlyHandler(t, filepath.Join(dir, localSettingsRelative))["timeout"]; got != float64(900) {
 		t.Fatalf("hook timeout = %v, want 900 seconds", got)
 	}
@@ -53,7 +53,7 @@ func TestHooksOfASessionWithoutAgentLandInTheMachineSettings(t *testing.T) {
 func TestOAuthServersAreApprovedOnlyForAnAgent(t *testing.T) {
 	for agent, want := range map[string]int{"": 1, "rho": 2} {
 		dir := t.TempDir()
-		prepareInto(t, dir, contracts.Workspace{Agent: agent, Servers: []contracts.MCPServer{
+		prepareInto(t, dir, backend.Workspace{Agent: agent, Servers: []backend.MCPServer{
 			{Name: "files", Command: "files-mcp"},
 			{Name: "linear", Command: "herrscher", OAuth: true},
 		}})

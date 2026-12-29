@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const returnDeadline = 10 * time.Second
@@ -63,7 +64,7 @@ func mustClose(tb testing.TB, closer io.Closer) {
 	}
 }
 
-func respondWithin(ctx context.Context, tb testing.TB, b contracts.Backend, prompt contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func respondWithin(ctx context.Context, tb testing.TB, b backend.Backend, prompt contracts.Prompt, onEvent func(backend.Event)) (string, error) {
 	tb.Helper()
 	type respondResult struct {
 		text string
@@ -76,10 +77,10 @@ func respondWithin(ctx context.Context, tb testing.TB, b contracts.Backend, prom
 	return res.text, res.err
 }
 
-func compactWithin(ctx context.Context, tb testing.TB, r *streamResponder, req contracts.CompactRequest, onEvent func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func compactWithin(ctx context.Context, tb testing.TB, r *streamResponder, req backend.CompactRequest, onEvent func(backend.Event)) (backend.CompactResult, error) {
 	tb.Helper()
 	type compactResult struct {
-		result contracts.CompactResult
+		result backend.CompactResult
 		err    error
 	}
 	res := returnWithin(tb, "Compact", func() compactResult {

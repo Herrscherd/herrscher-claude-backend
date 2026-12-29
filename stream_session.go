@@ -11,7 +11,7 @@ import (
 	"sync"
 
 	"github.com/Herrscherd/herrscher-backend-kit/child"
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type streamSession struct {
@@ -88,7 +88,7 @@ func startStreamSession(ctx context.Context, base []string, model, resumeID, dir
 	return session, nil
 }
 
-func (s *streamSession) Send(ctx context.Context, text string, onEvent func(contracts.BackendEvent), onSessionID func(string)) (turnResult, error) {
+func (s *streamSession) Send(ctx context.Context, text string, onEvent func(backend.Event), onSessionID func(string)) (turnResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	line, err := userLine(text)

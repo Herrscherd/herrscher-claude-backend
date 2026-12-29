@@ -1,6 +1,8 @@
 package claude
 
-import contracts "github.com/Herrscherd/herrscher-contracts"
+import (
+	"github.com/Herrscherd/herrscher-contracts/backend"
+)
 
 const (
 	keybindingsPath      = nativeConfigDirName + "/keybindings.json"
@@ -8,8 +10,8 @@ const (
 	keybindingsDocsURL   = "https://code.claude.com/docs/en/keybindings"
 )
 
-func keybindings() contracts.KeybindingsDeclaration {
-	return contracts.KeybindingsDeclaration{
+func keybindings() backend.KeybindingsDeclaration {
+	return backend.KeybindingsDeclaration{
 		Path:      keybindingsPath,
 		Actions:   keybindingActions(),
 		Contexts:  keybindingContexts(),

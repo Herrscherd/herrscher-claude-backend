@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func TestStreamArgv(t *testing.T) {
@@ -47,8 +47,8 @@ func TestStreamSessionSend(t *testing.T) {
 	}()
 
 	s := newStreamSession(stdinW, stdoutR)
-	var got []contracts.BackendEvent
-	tr, err := s.Send(context.Background(), "hello", func(e contracts.BackendEvent) { got = append(got, e) }, nil)
+	var got []backend.Event
+	tr, err := s.Send(context.Background(), "hello", func(e backend.Event) { got = append(got, e) }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,13 +65,13 @@ func TestStreamSessionSend(t *testing.T) {
 
 func TestNewBackendAddsTheSkillRootAsOneArgument(t *testing.T) {
 	root := "/work/my repo/.herrscher"
-	backend, err := NewBackend(t.Context(), Config{Kind: "stream", Cmd: "claude --permission-mode acceptEdits", SkillRoot: root})
+	engine, err := NewBackend(t.Context(), Config{Kind: "stream", Cmd: "claude --permission-mode acceptEdits", SkillRoot: root})
 	if err != nil {
 		t.Fatal(err)
 	}
-	responder, ok := backend.(*streamResponder)
+	responder, ok := engine.(*streamResponder)
 	if !ok {
-		t.Fatalf("backend %T, want a stream responder", backend)
+		t.Fatalf("backend %T, want a stream responder", engine)
 	}
 	want := []string{"claude", "--permission-mode", "acceptEdits", "--add-dir", root}
 	if strings.Join(responder.base, "\x00") != strings.Join(want, "\x00") {
@@ -81,13 +81,13 @@ func TestNewBackendAddsTheSkillRootAsOneArgument(t *testing.T) {
 
 func TestNewBackendAddsTheLibraryRootAfterTheSkillRoot(t *testing.T) {
 	library := "/state/skill-library/projected"
-	backend, err := NewBackend(t.Context(), Config{Kind: "stream", Cmd: "claude", SkillRoot: "/work/.herrscher", LibraryRoot: library})
+	engine, err := NewBackend(t.Context(), Config{Kind: "stream", Cmd: "claude", SkillRoot: "/work/.herrscher", LibraryRoot: library})
 	if err != nil {
 		t.Fatal(err)
 	}
-	responder, ok := backend.(*streamResponder)
+	responder, ok := engine.(*streamResponder)
 	if !ok {
-		t.Fatalf("backend %T, want a stream responder", backend)
+		t.Fatalf("backend %T, want a stream responder", engine)
 	}
 	want := []string{"claude", "--add-dir", "/work/.herrscher", "--add-dir", library}
 	if strings.Join(responder.base, "\x00") != strings.Join(want, "\x00") {
@@ -96,13 +96,13 @@ func TestNewBackendAddsTheLibraryRootAfterTheSkillRoot(t *testing.T) {
 }
 
 func TestNewBackendAddsTheLibraryRootWithoutASkillRoot(t *testing.T) {
-	backend, err := NewBackend(t.Context(), Config{Kind: "stream", Cmd: "claude", LibraryRoot: "/state/skill-library/projected"})
+	engine, err := NewBackend(t.Context(), Config{Kind: "stream", Cmd: "claude", LibraryRoot: "/state/skill-library/projected"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	responder, ok := backend.(*streamResponder)
+	responder, ok := engine.(*streamResponder)
 	if !ok {
-		t.Fatalf("backend %T, want a stream responder", backend)
+		t.Fatalf("backend %T, want a stream responder", engine)
 	}
 	want := []string{"claude", "--add-dir", "/state/skill-library/projected"}
 	if strings.Join(responder.base, "\x00") != strings.Join(want, "\x00") {
@@ -111,13 +111,13 @@ func TestNewBackendAddsTheLibraryRootWithoutASkillRoot(t *testing.T) {
 }
 
 func TestNewBackendWithoutASkillRootAddsNoDirectory(t *testing.T) {
-	backend, err := NewBackend(t.Context(), Config{Kind: "stream", Cmd: "claude"})
+	engine, err := NewBackend(t.Context(), Config{Kind: "stream", Cmd: "claude"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	responder, ok := backend.(*streamResponder)
+	responder, ok := engine.(*streamResponder)
 	if !ok {
-		t.Fatalf("backend %T, want a stream responder", backend)
+		t.Fatalf("backend %T, want a stream responder", engine)
 	}
 	if slices.Contains(responder.base, "--add-dir") {
 		t.Fatalf("base %q carries --add-dir with no skill root", responder.base)
