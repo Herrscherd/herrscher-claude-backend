@@ -18,7 +18,7 @@ func TestAssistantLineEmitsUsageTokens(t *testing.T) {
 
 	usageEv := lastEventOfKind(events, "usage")
 	if usageEv == nil {
-		t.Fatal("expected a usage BackendEvent from the assistant line")
+		t.Fatal("expected a usage backend.Event from the assistant line")
 	}
 	if usageEv.OutTokens != 42 || usageEv.InTokens != 10 {
 		t.Fatalf("usage tokens: got in=%d out=%d, want in=10 out=42", usageEv.InTokens, usageEv.OutTokens)
@@ -43,7 +43,7 @@ func TestResultLineCarriesUsageTokens(t *testing.T) {
 	}
 	resultEv := lastEventOfKind(events, "result")
 	if resultEv == nil || resultEv.OutTokens != 250 {
-		t.Fatalf("expected result BackendEvent with OutTokens=250, got %+v", resultEv)
+		t.Fatalf("expected result backend.Event with OutTokens=250, got %+v", resultEv)
 	}
 }
 

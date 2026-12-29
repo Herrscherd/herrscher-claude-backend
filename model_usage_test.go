@@ -22,7 +22,7 @@ func TestResultLineCarriesPerModelUsage(t *testing.T) {
 
 	resultEv := lastEventOfKind(events, "result")
 	if resultEv == nil {
-		t.Fatal("expected a result BackendEvent")
+		t.Fatal("expected a result backend.Event")
 	}
 	want := []contracts.ModelUsage{
 		{Model: "claude-haiku-5-5", In: 10, Out: 50, CacheRead: 0, CacheCreate: 2, Cost: 0.0012},
