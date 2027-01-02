@@ -16,6 +16,7 @@ import (
 
 const (
 	mcpConfigFileName     = ".mcp.json"
+	userMCPConfigFile     = ".claude.json"
 	claudeDirName         = ".claude"
 	settingsFileName      = "settings.json"
 	localSettingsFileName = "settings.local.json"
@@ -81,12 +82,13 @@ type mcpDocument struct {
 }
 
 type mcpEntry struct {
-	Type    string            `json:"type,omitempty"`
-	URL     string            `json:"url,omitempty"`
-	Command string            `json:"command,omitempty"`
-	Args    []string          `json:"args,omitempty"`
-	Env     map[string]string `json:"env,omitempty"`
-	Headers map[string]string `json:"headers,omitempty"`
+	Type       string            `json:"type,omitempty"`
+	URL        string            `json:"url,omitempty"`
+	Command    string            `json:"command,omitempty"`
+	Args       []string          `json:"args,omitempty"`
+	Env        map[string]string `json:"env,omitempty"`
+	Headers    map[string]string `json:"headers,omitempty"`
+	AlwaysLoad bool              `json:"alwaysLoad,omitempty"`
 }
 
 func writeMCPConfig(root *os.Root, session backend.Workspace) error {
@@ -108,9 +110,9 @@ func writeMCPConfig(root *os.Root, session backend.Workspace) error {
 func mcpEntryOf(server *backend.MCPServer) (mcpEntry, error) {
 	switch {
 	case server.Command != "":
-		return mcpEntry{Type: stdioTransportName, Command: server.Command, Args: server.Args, Env: server.Env}, nil
+		return mcpEntry{Type: stdioTransportName, Command: server.Command, Args: server.Args, Env: server.Env, AlwaysLoad: server.AlwaysLoad}, nil
 	case server.URL != "":
-		return mcpEntry{Type: httpTransportName, URL: server.URL, Env: server.Env, Headers: server.Headers}, nil
+		return mcpEntry{Type: httpTransportName, URL: server.URL, Env: server.Env, Headers: server.Headers, AlwaysLoad: server.AlwaysLoad}, nil
 	default:
 		return mcpEntry{}, fmt.Errorf("%w: %s", ErrWorkspaceServer, server.Name)
 	}

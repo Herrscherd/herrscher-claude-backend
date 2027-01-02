@@ -2,6 +2,7 @@ package claude
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -56,6 +57,22 @@ func TestMCPConfigIsWrittenWithTheHostsLayout(t *testing.T) {
 `
 	if got := mustRead(t, filepath.Join(dir, mcpConfigFileName)); got != want {
 		t.Fatalf(".mcp.json =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestMCPConfigAsksForAlwaysLoadedServersOnly(t *testing.T) {
+	dir := t.TempDir()
+	prepareInto(t, dir, backend.Workspace{Servers: []backend.MCPServer{
+		{Name: "heavy", Command: "heavy"},
+		{Name: "core", Command: "core", AlwaysLoad: true},
+		{Name: "remote", URL: "https://mcp.example/v1", AlwaysLoad: true},
+	}})
+	var document mcpDocument
+	if err := json.Unmarshal([]byte(mustRead(t, filepath.Join(dir, mcpConfigFileName))), &document); err != nil {
+		t.Fatalf("decode .mcp.json: %v", err)
+	}
+	if servers := document.MCPServers; servers["heavy"].AlwaysLoad || !servers["core"].AlwaysLoad || !servers["remote"].AlwaysLoad {
+		t.Fatalf(".mcp.json = %+v, want alwaysLoad on core and remote only", servers)
 	}
 }
 
@@ -300,5 +317,14 @@ func TestDeclaredOwnedWorktreePathsCoverEveryFileThePreparerWrites(t *testing.T)
 		if !slices.Contains(owned, filepath.ToSlash(written)) {
 			t.Fatalf("%s is written but not declared owned in %v", written, owned)
 		}
+	}
+}
+
+func TestDeclaredMCPFileHoldsTheServersUnderTheDeclaredSection(t *testing.T) {
+	declared := backendDeclaration().MCPFiles
+	dir := t.TempDir()
+	prepareInto(t, dir, backend.Workspace{Servers: []backend.MCPServer{{Name: "docs", Command: "docs-mcp"}}})
+	if raw := mustRead(t, filepath.Join(dir, declared.Worktree)); !strings.Contains(raw, declared.Section) || !strings.Contains(raw, "docs-mcp") {
+		t.Fatalf("%s =\n%s\nwant docs-mcp under %s", declared.Worktree, raw, declared.Section)
 	}
 }

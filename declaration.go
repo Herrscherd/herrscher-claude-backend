@@ -70,6 +70,12 @@ func backendDeclaration() *backend.Declaration {
 		SessionMCPEnv: envMCPConfig,
 		Owned:         ownedPaths(),
 		Keybindings:   keybindings(),
+		MCPFiles: backend.MCPFilesDeclaration{
+			User:        userMCPConfigFile,
+			Worktree:    mcpConfigFileName,
+			Section:     mcpServersKey,
+			AlwaysLoads: true,
+		},
 	}
 }
 
